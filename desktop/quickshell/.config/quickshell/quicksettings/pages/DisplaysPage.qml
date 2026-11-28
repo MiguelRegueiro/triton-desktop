@@ -311,12 +311,14 @@ Item {
                     {
                         label: "Extend",
                         mode: "extend",
-                        icon: "󰹑"
+                        icon: "󰹑",
+                        iconSize: 17
                     },
                     {
                         label: "Duplicate",
                         mode: "duplicate",
-                        icon: "󰌢"
+                        icon: "󰌢",
+                        iconSize: 20
                     }
                 ]
 
@@ -338,7 +340,7 @@ Item {
                         Text {
                             color: parent.parent.active ? "white" : Theme.textPrimary
                             font.family: Theme.fontIcons
-                            font.pixelSize: 17
+                            font.pixelSize: parent.parent.modelData.iconSize
                             text: parent.parent.modelData.icon
                         }
                         Text {
