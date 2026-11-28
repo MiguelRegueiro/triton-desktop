@@ -643,10 +643,10 @@ Item {
             Text {
                 Layout.fillWidth: true
                 text: "Selected display"
-                color: Theme.textPrimary
-                font.family: Theme.fontUi
-                font.pixelSize: 14
-                font.weight: Font.DemiBold
+                color: Theme.settingsSectionHeading.color
+                font.family: Theme.settingsSectionHeading.fontFamily
+                font.pixelSize: Theme.settingsSectionHeading.fontPixelSize
+                font.weight: Theme.settingsSectionHeading.fontWeight
             }
             Rectangle {
                 visible: root.displayService.monitors.length > 1 && !root.selectedIsPrimary

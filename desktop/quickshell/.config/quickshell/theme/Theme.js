@@ -49,6 +49,12 @@ var fontUi = "Adwaita Sans";
 var fontFallback = "Cantarell";
 var fontIcons = "Symbols Nerd Font Mono";
 var fontSizeDelta = 0;
+var settingsSectionHeading = {
+    color: textPrimary,
+    fontFamily: fontUi,
+    fontPixelSize: 16,
+    fontWeight: 600
+};
 
 // Quick Settings
 var qsBg = Qt.rgba(0.09, 0.11, 0.15, 0.96);

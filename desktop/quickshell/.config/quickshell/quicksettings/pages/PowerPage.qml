@@ -107,11 +107,11 @@ Item {
 
         Text {
             Layout.topMargin: 12
-            text: "WHEN IDLE"
-            font.family: Theme.fontUi
-            font.pixelSize: 10
-            font.weight: Font.DemiBold
-            color: Theme.textDisabled
+            text: "When idle"
+            color: Theme.settingsSectionHeading.color
+            font.family: Theme.settingsSectionHeading.fontFamily
+            font.pixelSize: Theme.settingsSectionHeading.fontPixelSize
+            font.weight: Theme.settingsSectionHeading.fontWeight
         }
 
         DisplayOptionRow {
@@ -144,11 +144,11 @@ Item {
 
         Text {
             Layout.topMargin: 16
-            text: "HARDWARE"
-            font.family: Theme.fontUi
-            font.pixelSize: 10
-            font.weight: Font.DemiBold
-            color: Theme.textDisabled
+            text: "Hardware"
+            color: Theme.settingsSectionHeading.color
+            font.family: Theme.settingsSectionHeading.fontFamily
+            font.pixelSize: Theme.settingsSectionHeading.fontPixelSize
+            font.weight: Theme.settingsSectionHeading.fontWeight
         }
         DisplayOptionRow {
             label: "Power button"

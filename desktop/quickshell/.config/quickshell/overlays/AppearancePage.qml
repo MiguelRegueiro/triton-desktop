@@ -35,10 +35,10 @@ Item {
             Text {
                 Layout.bottomMargin: -6
                 text: "Accent color"
-                color: Theme.textPrimary
-                font.family: Theme.fontUi
-                font.pixelSize: 16
-                font.weight: Font.DemiBold
+                color: Theme.settingsSectionHeading.color
+                font.family: Theme.settingsSectionHeading.fontFamily
+                font.pixelSize: Theme.settingsSectionHeading.fontPixelSize
+                font.weight: Theme.settingsSectionHeading.fontWeight
             }
 
             Rectangle {

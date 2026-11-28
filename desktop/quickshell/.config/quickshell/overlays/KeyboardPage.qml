@@ -359,10 +359,10 @@ Item {
                 Text {
                     Layout.fillWidth: true
                     text: "Input methods"
-                    color: Theme.textPrimary
-                    font.family: Theme.fontUi
-                    font.pixelSize: 16
-                    font.weight: Font.DemiBold
+                    color: Theme.settingsSectionHeading.color
+                    font.family: Theme.settingsSectionHeading.fontFamily
+                    font.pixelSize: Theme.settingsSectionHeading.fontPixelSize
+                    font.weight: Theme.settingsSectionHeading.fontWeight
                 }
                 Text {
                     text: root.visibleLanguageIds.length + " selected"
@@ -818,10 +818,10 @@ Item {
             Text {
                 Layout.bottomMargin: -6
                 text: "Shortcuts"
-                color: Theme.textPrimary
-                font.family: Theme.fontUi
-                font.pixelSize: 16
-                font.weight: Font.DemiBold
+                color: Theme.settingsSectionHeading.color
+                font.family: Theme.settingsSectionHeading.fontFamily
+                font.pixelSize: Theme.settingsSectionHeading.fontPixelSize
+                font.weight: Theme.settingsSectionHeading.fontWeight
             }
 
             Rectangle {
