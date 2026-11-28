@@ -760,7 +760,7 @@ ShellRoot {
             if (!root.focusSettingsPending)
                 return;
             root.focusSettingsPending = false;
-            const client = clients.find(entry => entry.title === "Quickshell Settings"
+            const client = clients.find(entry => (entry.title === "Triton Settings" || entry.title === "Quickshell Settings")
                 && entry.class === "org.quickshell" && entry.mapped && !entry.hidden);
             if (client)
                 compositorServiceState.focusWindow(client.address);
