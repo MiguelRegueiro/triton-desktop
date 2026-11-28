@@ -15,8 +15,11 @@ Item {
     required property var inputService
     required property var compositorService
     required property var platformService
+    property bool windowOpen: true
+    property var restoreInputContext: null
     property real scrollbarRightOffset: 0
     property string recordingId: ""
+    property string recordingPreview: ""
     property var drafts: ({})
     property string shortcutStatus: ""
     property var languageItems: []
@@ -62,11 +65,15 @@ Item {
         return rows;
     }
     readonly property var shortcutDefinitions: [
-        { id: "launcher", label: "App launcher", defaultValue: "SUPER + A" },
-        { id: "quick_settings", label: "Quick Settings", defaultValue: "SUPER + CTRL + S" },
-        { id: "clipboard", label: "Clipboard history", defaultValue: "SUPER + V" },
-        { id: "input_language", label: "Next input source", defaultValue: "SUPER + SPACE" }
+        { id: "launcher", label: "App launcher", defaultValue: "SUPER + A", command: "~/.local/bin/triton-launcher-toggle" },
+        { id: "quick_settings", label: "Quick Settings", defaultValue: "SUPER + CTRL + S", command: "qs ipc call quicksettings toggle" },
+        { id: "clipboard", label: "Clipboard history", defaultValue: "SUPER + V", command: "qs ipc call clipboard toggle" },
+        { id: "input_language", label: "Change input method", defaultValue: "SUPER + SPACE", command: "~/.config/hypr/scripts/input-toggle.sh" }
     ]
+    property var pendingShortcutChanges: ({})
+
+    onVisibleChanged: if (!visible) stopShortcutCapture()
+    onWindowOpenChanged: if (!windowOpen) stopShortcutCapture()
 
     function loadLanguages() {
         if (supportsLanguageSelection)
@@ -182,8 +189,35 @@ Item {
         return drafts[id] || shortcutSettings.value(id, fallback);
     }
 
-    function shortcutFromEvent(event) {
-        const key = event.key;
+    function shortcutModifierName(key) {
+        if (key === Qt.Key_Meta || key === Qt.Key_Super_L || key === Qt.Key_Super_R)
+            return "SUPER";
+        if (key === Qt.Key_Control)
+            return "CTRL";
+        if (key === Qt.Key_Alt)
+            return "ALT";
+        if (key === Qt.Key_Shift)
+            return "SHIFT";
+        return "";
+    }
+
+    function shortcutModifiersFromEvent(event, includePressedKey) {
+        const active = {};
+        if (event.modifiers & Qt.MetaModifier) active.SUPER = true;
+        if (event.modifiers & Qt.ControlModifier) active.CTRL = true;
+        if (event.modifiers & Qt.AltModifier) active.ALT = true;
+        if (event.modifiers & Qt.ShiftModifier) active.SHIFT = true;
+        const eventModifier = shortcutModifierName(event.key);
+        if (eventModifier) {
+            if (includePressedKey)
+                active[eventModifier] = true;
+            else
+                delete active[eventModifier];
+        }
+        return ["SUPER", "CTRL", "ALT", "SHIFT"].filter(name => active[name]);
+    }
+
+    function shortcutKeyName(key) {
         let keyName = "";
         if (key >= Qt.Key_A && key <= Qt.Key_Z)
             keyName = String.fromCharCode(key);
@@ -211,18 +245,83 @@ Item {
             names[Qt.Key_Down] = "DOWN";
             keyName = names[key] || "";
         }
-        if (!keyName)
-            return "";
+        return keyName;
+    }
 
-        const modifiers = [];
-        if (event.modifiers & Qt.MetaModifier) modifiers.push("SUPER");
-        if (event.modifiers & Qt.ControlModifier) modifiers.push("CTRL");
-        if (event.modifiers & Qt.AltModifier) modifiers.push("ALT");
-        if (event.modifiers & Qt.ShiftModifier) modifiers.push("SHIFT");
-        if (modifiers.length === 0)
+    function shortcutPreviewFromEvent(event) {
+        const modifiers = shortcutModifiersFromEvent(event, true);
+        const keyName = shortcutKeyName(event.key);
+        if (shortcutModifierName(event.key))
+            return modifiers.join(" + ");
+        return keyName ? modifiers.concat([keyName]).join(" + ") : modifiers.join(" + ");
+    }
+
+    function shortcutFromEvent(event) {
+        const keyName = shortcutKeyName(event.key);
+        const modifiers = shortcutModifiersFromEvent(event, true);
+        if (!keyName || modifiers.length === 0)
             return "";
-        modifiers.push(keyName);
-        return modifiers.join(" + ");
+        return modifiers.concat([keyName]).join(" + ");
+    }
+
+    function startShortcutCapture(id) {
+        if (recordingId === id) {
+            stopShortcutCapture();
+            return;
+        }
+        recordingId = id;
+        recordingPreview = "";
+        shortcutStatus = "Starting shortcut capture…";
+        enterShortcutCaptureSubmap.running = true;
+    }
+
+    function stopShortcutCapture() {
+        if (recordingId.length === 0)
+            return;
+        recordingId = "";
+        recordingPreview = "";
+        leaveShortcutCaptureSubmap.running = true;
+        if (windowOpen && restoreInputContext)
+            Qt.callLater(restoreInputContext);
+    }
+
+    function handleShortcutCaptureKey(event) {
+        if (recordingId.length === 0)
+            return false;
+
+        if (event.key === Qt.Key_Escape) {
+            stopShortcutCapture();
+            event.accepted = true;
+            return true;
+        }
+
+        const preview = shortcutPreviewFromEvent(event);
+        if (preview.length > 0)
+            recordingPreview = preview;
+        if (shortcutModifierName(event.key)) {
+            event.accepted = true;
+            return true;
+        }
+
+        const value = shortcutFromEvent(event);
+        if (value.length > 0) {
+            const nextDrafts = Object.assign({}, drafts);
+            nextDrafts[recordingId] = value;
+            drafts = nextDrafts;
+            shortcutStatus = "";
+            stopShortcutCapture();
+        }
+        event.accepted = true;
+        return true;
+    }
+
+    function handleShortcutCaptureKeyRelease(event) {
+        if (recordingId.length === 0)
+            return false;
+
+        recordingPreview = shortcutModifiersFromEvent(event, false).join(" + ");
+        event.accepted = true;
+        return true;
     }
 
     function shortcutConflict(id, value) {
@@ -233,7 +332,13 @@ Item {
         return "";
     }
 
+    function luaString(value) {
+        return '"' + value.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"';
+    }
+
     function applyShortcuts() {
+        if (recordingId.length > 0 || applyShortcutBindings.running)
+            return;
         for (const item of shortcutDefinitions) {
             const value = drafts[item.id];
             if (!value)
@@ -244,13 +349,29 @@ Item {
                 return;
             }
         }
+        const changes = {};
+        const statements = [];
         for (const item of shortcutDefinitions) {
-            if (drafts[item.id])
-                shortcutSettings.setValue(item.id, drafts[item.id]);
+            const nextValue = drafts[item.id];
+            if (!nextValue)
+                continue;
+            const currentValue = shortcutSettings.value(item.id, item.defaultValue);
+            if (currentValue === nextValue)
+                continue;
+            changes[item.id] = nextValue;
+            statements.push("hl.unbind(" + luaString(currentValue) + ")");
+            statements.push("hl.bind(" + luaString(nextValue) + ", hl.dsp.exec_cmd(" + luaString(item.command) + "))");
         }
-        drafts = ({});
+        if (statements.length === 0) {
+            drafts = ({});
+            shortcutStatus = "Shortcuts are already up to date.";
+            return;
+        }
+        statements.unshift('hl.dispatch(hl.dsp.submap("reset"))');
+        pendingShortcutChanges = changes;
+        applyShortcutBindings.command = ["hyprctl", "eval", statements.join("; ")];
         shortcutStatus = "Applying shortcuts…";
-        Qt.callLater(() => reloadCompositor.running = true);
+        Qt.callLater(() => applyShortcutBindings.running = true);
     }
 
     Settings {
@@ -260,10 +381,50 @@ Item {
     }
 
     Process {
-        id: reloadCompositor
-        command: ["hyprctl", "reload"]
+        id: applyShortcutBindings
+        command: ["hyprctl", "eval", ""]
+
+        stdout: StdioCollector { id: shortcutApplyOutput }
+        stderr: StdioCollector { id: shortcutApplyError }
+
         onExited: (exitCode) => {
-            root.shortcutStatus = exitCode === 0 ? "Shortcuts applied." : "Could not reload Hyprland. Check its configuration.";
+            if (exitCode === 0 && shortcutApplyOutput.text.trim() === "ok") {
+                for (const id in root.pendingShortcutChanges)
+                    shortcutSettings.setValue(id, root.pendingShortcutChanges[id]);
+                root.drafts = ({});
+                root.shortcutStatus = "Shortcuts applied.";
+            } else {
+                const details = shortcutApplyError.text.trim() || shortcutApplyOutput.text.trim();
+                root.shortcutStatus = details.length > 0
+                                      ? "Could not apply shortcuts: " + details
+                                      : "Could not apply shortcuts.";
+            }
+            root.pendingShortcutChanges = ({});
+        }
+    }
+
+    Process {
+        id: enterShortcutCaptureSubmap
+        command: ["hyprctl", "dispatch", 'hl.dsp.submap("triton-shortcut-capture")']
+        onExited: (exitCode) => {
+            if (exitCode !== 0) {
+                root.shortcutStatus = "Could not start shortcut capture.";
+                root.recordingId = "";
+                root.recordingPreview = "";
+                return;
+            }
+            root.shortcutStatus = "";
+            if (root.windowOpen && root.restoreInputContext)
+                Qt.callLater(root.restoreInputContext);
+        }
+    }
+
+    Process {
+        id: leaveShortcutCaptureSubmap
+        command: ["hyprctl", "dispatch", 'hl.dsp.submap("reset")']
+        onExited: (exitCode) => {
+            if (exitCode !== 0)
+                root.shortcutStatus = "Could not restore Hyprland shortcuts.";
         }
     }
 
@@ -841,7 +1002,6 @@ Item {
                     Repeater {
                         model: root.shortcutDefinitions
                         delegate: Rectangle {
-                            id: shortcutRow
                             required property var modelData
                             Layout.fillWidth: true
                             Layout.preferredHeight: 54
@@ -849,21 +1009,6 @@ Item {
                             color: QS.cardBgHover
                             border.width: 1
                             border.color: root.recordingId === modelData.id ? ThemePrefs.AccentService.accent : QS.cardBorder
-                            focus: root.recordingId === modelData.id
-
-                            Keys.onPressed: event => {
-                                const value = root.shortcutFromEvent(event);
-                                if (!value) {
-                                    event.accepted = true;
-                                    return;
-                                }
-                                const nextDrafts = Object.assign({}, root.drafts);
-                                nextDrafts[modelData.id] = value;
-                                root.drafts = nextDrafts;
-                                root.recordingId = "";
-                                root.shortcutStatus = "";
-                                event.accepted = true;
-                            }
 
                             RowLayout {
                                 anchors.fill: parent
@@ -878,13 +1023,15 @@ Item {
                                     font.pixelSize: 14
                                 }
                                 Text {
-                                    text: root.recordingId === modelData.id ? "Press keys…" : root.shortcutValue(modelData.id, modelData.defaultValue)
+                                    text: root.recordingId === modelData.id
+                                          ? (root.recordingPreview || "Press a shortcut…")
+                                          : root.shortcutValue(modelData.id, modelData.defaultValue)
                                     color: root.recordingId === modelData.id ? ThemePrefs.AccentService.accent : Theme.textDim
                                     font.family: Theme.fontUi
                                     font.pixelSize: 13
                                 }
                                 Rectangle {
-                                    Layout.preferredWidth: 76
+                                    Layout.preferredWidth: 84
                                     Layout.preferredHeight: 36
                                     radius: 9
                                     color: root.recordingId === modelData.id ? ThemePrefs.AccentService.tileActiveBg : QS.cardBg
@@ -892,7 +1039,7 @@ Item {
                                     border.color: root.recordingId === modelData.id ? ThemePrefs.AccentService.tileActiveBorder : QS.cardBorder
                                     Text {
                                         anchors.centerIn: parent
-                                        text: root.recordingId === modelData.id ? "Cancel" : "Record"
+                                        text: root.recordingId === modelData.id ? "Cancel" : "Change"
                                         color: Theme.textPrimary
                                         font.family: Theme.fontUi
                                         font.pixelSize: 13
@@ -902,9 +1049,7 @@ Item {
                                         enabled: root.supportsShortcuts
                                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                         onClicked: {
-                                            root.recordingId = root.recordingId === modelData.id ? "" : modelData.id;
-                                            if (root.recordingId === modelData.id)
-                                                Qt.callLater(() => shortcutRow.forceActiveFocus());
+                                            root.startShortcutCapture(modelData.id);
                                         }
                                     }
                                 }
@@ -942,7 +1087,7 @@ Item {
                             }
                             MouseArea {
                                 anchors.fill: parent
-                                enabled: root.supportsShortcuts && !reloadCompositor.running
+                                enabled: root.supportsShortcuts && !applyShortcutBindings.running
                                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                 onClicked: root.applyShortcuts()
                             }

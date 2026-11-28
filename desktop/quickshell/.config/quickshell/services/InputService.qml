@@ -86,12 +86,16 @@ Item {
     }
 
     function _runCommand(commandArgs) {
-        // A status refresh must never make Super+Space or a bar click appear
-        // to do nothing. Queue the latest requested change and run it as soon
-        // as the in-flight query completes. User input always takes priority
-        // over polling.
-        if (statusProc.running || switchProc.running) {
+        // User input takes priority over a status poll. Fcitx D-Bus queries can
+        // stall while focus changes, so cancel the poll instead of making a
+        // shortcut wait for its timeout.
+        if (switchProc.running) {
             pendingCommand = commandArgs;
+            return ;
+        }
+        if (statusProc.running) {
+            pendingCommand = commandArgs;
+            statusProc.running = false;
             return ;
         }
 
@@ -294,6 +298,10 @@ Item {
 
         command: [root.backendScript, "describe"]
         onExited: (code) => {
+            if (root.pendingCommand !== null) {
+                Qt.callLater(root._runPendingCommand);
+                return;
+            }
             root._applyBackendOutput(statusStdout.text, statusStderr.text, code, true);
             // Process.running becomes false after this signal returns.
             Qt.callLater(root._runPendingCommand);

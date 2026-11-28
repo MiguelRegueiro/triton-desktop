@@ -3,6 +3,10 @@
 local vars = require("conf.vars")
 local shortcuts = require("conf.keyboard-shortcuts")
 
+hl.define_submap("triton-shortcut-capture", function()
+    hl.bind("Escape", hl.dsp.submap("reset"))
+end)
+
 local main_mod = vars.main_mod
 local terminal = vars.terminal
 local file_manager = vars.file_manager

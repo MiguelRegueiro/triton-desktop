@@ -40,23 +40,39 @@ FloatingWindow {
 
     onOpenChanged: {
         if (open)
-            Qt.callLater(() => escapeInput.forceActiveFocus());
+            Qt.callLater(() => {
+                root.requestActivate();
+                inputContext.forceActiveFocus();
+            });
     }
 
+    // Keep a text-input client focused while Settings is active. Fcitx needs
+    // this Wayland context to keep ShareInputState=All working across windows.
     TextInput {
-        id: escapeInput
+        id: inputContext
+
         width: 1
         height: 1
         opacity: 0
         focus: root.open
+        cursorVisible: false
         inputMethodHints: Qt.ImhNoPredictiveText
+        color: "transparent"
+        selectionColor: "transparent"
+        onTextChanged: clear()
+
         Keys.onPressed: event => {
+            if (root.page === "keyboard" && keyboardPage.handleShortcutCaptureKey(event))
+                return;
             if (event.key === Qt.Key_Escape) {
                 root.closeRequested();
                 event.accepted = true;
             }
         }
-        onTextChanged: clear()
+        Keys.onReleased: event => {
+            if (root.page === "keyboard")
+                keyboardPage.handleShortcutCaptureKeyRelease(event);
+        }
     }
 
     Rectangle {
@@ -203,12 +219,18 @@ FloatingWindow {
                         scrollbarRightOffset: Math.max(0, (settingsPageArea.width - settingsPageColumn.width) / 2) + 20
                     }
                     Overlays.KeyboardPage {
+                        id: keyboardPage
                         visible: root.page === "keyboard"
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         inputService: root.inputService
                         compositorService: root.compositorService
                         platformService: root.platformService
+                        windowOpen: root.open
+                        restoreInputContext: function() {
+                            if (root.open && root.active)
+                                inputContext.forceActiveFocus();
+                        }
                         scrollbarRightOffset: Math.max(0, (settingsPageArea.width - settingsPageColumn.width) / 2) + 20
                     }
                 }
