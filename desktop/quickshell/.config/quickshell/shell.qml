@@ -865,6 +865,7 @@ ShellRoot {
         platformService: platformServiceState
         compositorService: compositorServiceState
         systemDetailsService: systemDetailsServiceState
+        inputService: inputServiceState
         open: root.settingsVisible
         onCloseRequested: root.closeSettings()
     }

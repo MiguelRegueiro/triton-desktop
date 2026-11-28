@@ -1,0 +1,357 @@
+#!/usr/bin/env python3
+"""List and update the input sources in the active Fcitx 5 profile group."""
+
+from __future__ import annotations
+
+import configparser
+import fcntl
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+
+def profile_path() -> Path:
+    config_home = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
+    return config_home / "fcitx5" / "profile"
+
+
+def layout_catalog() -> list[dict[str, str]]:
+    candidates = (
+        Path("/usr/share/X11/xkb/rules/evdev.xml"),
+        Path("/usr/share/X11/xkb/rules/base.xml"),
+    )
+    for source in candidates:
+        if not source.is_file():
+            continue
+        try:
+            root = ET.parse(source).getroot()
+        except (ET.ParseError, OSError):
+            continue
+        entries = []
+        for layout in root.findall("./layoutList/layout"):
+            item = layout.find("./configItem")
+            if item is None:
+                continue
+            code = item.findtext("name", "").strip()
+            label = item.findtext("description", "").strip()
+            if code and code != "custom" and label:
+                entries.append({"id": "keyboard-" + code, "name": label, "kind": "layout"})
+        if entries:
+            return entries
+    return [
+        {"id": "keyboard-us", "name": "English (US)", "kind": "layout"},
+        {"id": "keyboard-es", "name": "Spanish", "kind": "layout"},
+    ]
+
+
+def engine_catalog() -> list[dict[str, str]]:
+    roots = [Path("/usr/share/fcitx5/inputmethod")]
+    data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+    roots.append(data_home / "fcitx5" / "inputmethod")
+    languages = {"ja": "Japanese", "zh": "Chinese", "ko": "Korean", "vi": "Vietnamese", "th": "Thai"}
+    engines: dict[str, dict[str, str]] = {}
+    for directory in roots:
+        if not directory.is_dir():
+            continue
+        for source in sorted(directory.glob("*.conf")):
+            parser = configparser.ConfigParser(interpolation=None, strict=False)
+            try:
+                parser.read(source, encoding="utf-8")
+                method = parser["InputMethod"]
+            except (OSError, KeyError, configparser.Error):
+                continue
+            addon = method.get("Addon", "").strip()
+            method_id = addon or source.stem
+            if not method_id or method_id.startswith("keyboard-"):
+                continue
+            lang_code = method.get("LangCode", "").split("_", 1)[0].lower()
+            lang_name = languages.get(lang_code)
+            name = method.get("Name", method_id).strip()
+            label = f"{lang_name} · {name}" if lang_name else name
+            engines[method_id] = {"id": method_id, "name": label, "kind": "engine"}
+    return sorted(engines.values(), key=lambda item: item["name"].casefold())
+
+
+def profile_text() -> str:
+    path = profile_path()
+    try:
+        return path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return ""
+
+
+def active_group(text: str) -> tuple[str, str]:
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    parser.read_string(text or "[Groups/0]\nName=Default\nDefaultIM=keyboard-us\n\n[GroupOrder]\n0=Default\n")
+    group_name = "Default"
+    if parser.has_section("GroupOrder"):
+        order = parser["GroupOrder"]
+        if order:
+            group_name = next(iter(order.values()))
+    for section in parser.sections():
+        if not re.fullmatch(r"Groups/\d+", section):
+            continue
+        if parser.get(section, "Name", fallback="") == group_name:
+            return section, parser.get(section, "DefaultIM", fallback="")
+    return "Groups/0", ""
+
+
+def configured_ids(text: str, group: str) -> list[str]:
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    parser.read_string(text or "")
+    prefix = group + "/Items/"
+    sections = []
+    for section in parser.sections():
+        match = re.fullmatch(re.escape(prefix) + r"(\d+)", section)
+        if match:
+            sections.append((int(match.group(1)), parser.get(section, "Name", fallback="")))
+    return [name for _, name in sorted(sections) if name]
+
+
+def language_list() -> dict[str, object]:
+    text = profile_text()
+    group, _ = active_group(text)
+    selected = configured_ids(text, group)
+    catalog = layout_catalog() + engine_catalog()
+    known = {item["id"] for item in catalog}
+    catalog.extend(
+        {"id": method_id, "name": method_id + " · unavailable", "kind": "unavailable"}
+        for method_id in selected
+        if method_id not in known
+    )
+    for item in catalog:
+        item["selected"] = item["id"] in selected
+    catalog.sort(key=lambda item: (item["kind"] == "unavailable", item["name"].casefold()))
+    return {"items": catalog, "selected": selected}
+
+
+def section_ranges(lines: list[str]) -> list[tuple[str, int, int]]:
+    starts: list[tuple[str, int]] = []
+    for index, line in enumerate(lines):
+        match = re.match(r"^\s*\[([^\]]+)\]\s*$", line)
+        if match:
+            starts.append((match.group(1), index))
+    return [
+        (name, start, starts[pos + 1][1] if pos + 1 < len(starts) else len(lines))
+        for pos, (name, start) in enumerate(starts)
+    ]
+
+
+def set_group_default(lines: list[str], group: str, default_method: str) -> None:
+    ranges = section_ranges(lines)
+    target = next(((start, end) for name, start, end in ranges if name == group), None)
+    if target is None:
+        lines.extend([f"[{group}]", "Name=Default", f"DefaultIM={default_method}", ""])
+        return
+    start, end = target
+    for index in range(start + 1, end):
+        if lines[index].startswith("DefaultIM="):
+            lines[index] = "DefaultIM=" + default_method
+            return
+    lines.insert(end, "DefaultIM=" + default_method)
+
+
+def replace_group_items(text: str, group: str, selected: list[str], default_method: str) -> str:
+    lines = text.splitlines()
+    if not lines:
+        lines = [f"[{group}]", "Name=Default", f"DefaultIM={default_method}", "", "[GroupOrder]", "0=Default"]
+    if not any(name == group for name, _, _ in section_ranges(lines)):
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines.extend([f"[{group}]", "Name=Default", f"DefaultIM={default_method}", ""])
+    ranges = section_ranges(lines)
+    item_prefix = group + "/Items/"
+    item_sections = [(start, end) for name, start, end in ranges if re.fullmatch(re.escape(item_prefix) + r"\d+", name)]
+    if item_sections:
+        first = item_sections[0][0]
+        last = item_sections[-1][1]
+        lines[first:last] = []
+    set_group_default(lines, group, default_method)
+    insertion = next((end for name, _, end in section_ranges(lines) if name == group), len(lines))
+    item_text = []
+    for index, method_id in enumerate(selected):
+        item_text.extend([f"[{group}/Items/{index}]", "# Name", "Name=" + method_id, "# Layout", "# Layout=", ""])
+    lines[insertion:insertion] = item_text
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def atomic_write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    mode = stat.S_IMODE(path.stat().st_mode) if path.exists() else 0o600
+    fd, temporary = tempfile.mkstemp(prefix=".triton-fcitx-profile-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as output:
+            output.write(text)
+            output.flush()
+            os.fsync(output.fileno())
+        os.chmod(temporary, mode)
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+
+
+def fcitx_running(remote: str) -> bool:
+    return subprocess.run(
+        [remote, "--check"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=2
+    ).returncode == 0
+
+
+def wait_for_fcitx(remote: str, running: bool, timeout: float) -> bool:
+    deadline = time.monotonic() + timeout
+    stable_since = None
+    while time.monotonic() < deadline:
+        if fcitx_running(remote) == running:
+            if stable_since is None:
+                stable_since = time.monotonic()
+            elif time.monotonic() - stable_since >= 0.4:
+                return True
+        else:
+            stable_since = None
+        time.sleep(0.1)
+    return stable_since is not None and time.monotonic() - stable_since >= 0.4
+
+
+def session_helper_path() -> Path:
+    config_home = Path(os.environ.get("XDG_CONFIG_HOME") or (Path.home() / ".config"))
+    return config_home / "hypr" / "scripts" / "fcitx-session.sh"
+
+
+def wait_for_session_lock(timeout: float) -> bool:
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR", "")
+    if not runtime_dir:
+        return False
+    lock_path = Path(runtime_dir) / "fcitx-hyprland-session.lock"
+    lock_path.touch(mode=0o600, exist_ok=True)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        with lock_path.open("a") as lock_file:
+            try:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                pass
+            else:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+                return True
+        time.sleep(0.1)
+    return False
+
+
+def restart_fcitx(remote: str, preferred_method: str) -> bool:
+    session_helper = session_helper_path()
+    if not session_helper.is_file() or not os.access(session_helper, os.X_OK):
+        return False
+    if not wait_for_session_lock(timeout=8):
+        return False
+
+    with open(os.devnull, "wb") as devnull:
+        subprocess.Popen(
+            [str(session_helper)],
+            stdin=devnull,
+            stdout=devnull,
+            stderr=devnull,
+            start_new_session=True,
+            close_fds=True,
+        )
+
+    if not wait_for_fcitx(remote, running=True, timeout=12):
+        return False
+
+    if preferred_method:
+        subprocess.run(
+            [remote, "-s", preferred_method], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5
+        )
+    return True
+
+
+def apply_selected(raw_ids: str) -> None:
+    selected = json.loads(raw_ids)
+    if not isinstance(selected, list) or not all(isinstance(item, str) for item in selected):
+        raise ValueError("Invalid input source selection")
+    if len(selected) != len(set(selected)):
+        raise ValueError("An input source was selected more than once")
+    if not selected:
+        raise ValueError("Select at least one input method")
+
+    text = profile_text()
+    group, current_default = active_group(text)
+    existing = set(configured_ids(text, group))
+    allowed = {item["id"] for item in layout_catalog() + engine_catalog()} | existing
+    if any(item not in allowed for item in selected):
+        raise ValueError("The selection includes an unavailable input source")
+
+    remote = os.environ.get("FCITX5_REMOTE_BIN", "") or shutil.which("fcitx5-remote") or ""
+    running = bool(remote and fcitx_running(remote))
+    current_method = ""
+    if running:
+        result = subprocess.run([remote, "-n"], check=False, capture_output=True, text=True, timeout=2)
+        current_method = result.stdout.strip()
+
+    default_method = current_method if current_method in selected else (
+        current_default if current_default in selected else selected[0]
+    )
+    updated = replace_group_items(text, group, selected, default_method)
+    changed = updated != text
+    if changed and running:
+        if not session_helper_path().is_file() or not os.access(session_helper_path(), os.X_OK):
+            raise RuntimeError("Cannot safely apply input sources without Triton’s Fcitx session helper")
+        subprocess.run(
+            [remote, "-e"], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5
+        )
+        if not wait_for_fcitx(remote, running=False, timeout=8):
+            raise RuntimeError("Fcitx did not stop cleanly; input methods were not changed")
+        if not wait_for_session_lock(timeout=8):
+            raise RuntimeError("Fcitx session helper did not release its lock; input methods were not changed")
+
+    if changed:
+        atomic_write(profile_path(), updated)
+
+    reloaded = not changed
+    if changed and running and remote:
+        reloaded = restart_fcitx(remote, default_method)
+        if reloaded:
+            for method_id in selected:
+                subprocess.run(
+                    [remote, "-s", method_id], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    timeout=5,
+                )
+                result = subprocess.run([remote, "-n"], check=False, capture_output=True, text=True, timeout=2)
+                if result.stdout.strip() != method_id:
+                    reloaded = False
+                    break
+            subprocess.run(
+                [remote, "-s", default_method], check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                timeout=5,
+            )
+
+    print(json.dumps({"ok": True, "reloaded": reloaded}))
+
+
+def main() -> int:
+    try:
+        if len(sys.argv) == 2 and sys.argv[1] == "list":
+            print(json.dumps(language_list(), ensure_ascii=False))
+            return 0
+        if len(sys.argv) == 3 and sys.argv[1] == "apply":
+            apply_selected(sys.argv[2])
+            return 0
+        print("Usage: triton-fcitx-languages {list|apply JSON_IDS}", file=sys.stderr)
+        return 2
+    except (OSError, ValueError, RuntimeError, json.JSONDecodeError, configparser.Error, subprocess.TimeoutExpired) as error:
+        print(str(error), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

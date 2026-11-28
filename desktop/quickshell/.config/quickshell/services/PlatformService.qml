@@ -23,6 +23,7 @@ QtObject {
         ? (Quickshell.env("HOME") || "") + "/.local/bin/triton-linux-power"
         : (isFreeBSD ? (Quickshell.env("HOME") || "") + "/.local/bin/triton-freebsd-power" : "")
     readonly property string inputMethodCommandPath: isLinux ? (Quickshell.env("HOME") || "") + "/.local/bin/triton-fcitx-toggle" : ""
+    readonly property string inputLanguagesCommandPath: isLinux ? (Quickshell.env("HOME") || "") + "/.local/bin/triton-fcitx-languages" : ""
     readonly property string bluetoothCommandPath: isLinux
         ? (Quickshell.env("HOME") || "") + "/.local/bin/triton-linux-bluetooth"
         : (isFreeBSD ? (Quickshell.env("HOME") || "") + "/.local/bin/triton-freebsd-bluetooth" : "")

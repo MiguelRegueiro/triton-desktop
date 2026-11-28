@@ -15,6 +15,7 @@ FloatingWindow {
     required property var platformService
     required property var compositorService
     required property var systemDetailsService
+    required property var inputService
     property var targetScreen: null
     property bool open: false
     property string page: "displays"
@@ -207,6 +208,44 @@ FloatingWindow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 44
                         radius: 10
+                        color: root.page === "keyboard" ? ThemePrefs.AccentService.tileActiveBg
+                                                         : keyboardNavHover.hovered ? QS.cardBgHover : QS.cardBg
+                        border.width: 1
+                        border.color: root.page === "keyboard" ? ThemePrefs.AccentService.tileActiveBorder
+                                                               : keyboardNavHover.hovered ? QS.cardBorderHover : QS.cardBorder
+                        Item {
+                            anchors.centerIn: parent
+                            width: 104
+                            height: parent.height
+                            Text {
+                                id: keyboardNavIcon
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 20
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "󰌌"
+                                font.family: Theme.fontIcons
+                                font.pixelSize: 18
+                                color: Theme.textPrimary
+                            }
+                            Text {
+                                anchors.left: keyboardNavIcon.right
+                                anchors.leftMargin: 8
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Keyboard"
+                                font.family: Theme.fontUi
+                                font.pixelSize: 14
+                                font.weight: Font.Medium
+                                color: Theme.textPrimary
+                            }
+                        }
+                        HoverHandler { id: keyboardNavHover; cursorShape: Qt.PointingHandCursor }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.page = "keyboard" }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 44
+                        radius: 10
                         color: root.page === "about" ? ThemePrefs.AccentService.tileActiveBg
                                                       : aboutNavHover.hovered ? QS.cardBgHover : QS.cardBg
                         border.width: 1
@@ -246,6 +285,7 @@ FloatingWindow {
             }
 
             Item {
+                id: settingsPageArea
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.leftMargin: 28
@@ -253,20 +293,22 @@ FloatingWindow {
                 Layout.topMargin: 24
                 Layout.bottomMargin: 24
                 ColumnLayout {
+                    id: settingsPageColumn
                     width: Math.min(parent.width, 960)
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.top: parent.top
                     anchors.bottom: parent.bottom
                     spacing: 10
 
-                    Text { text: root.page === "power" ? "Power" : root.page === "about" ? "About" : root.page === "appearance" ? "Appearance" : "Displays"; font.family: Theme.fontUi; font.pixelSize: 25; font.weight: Font.DemiBold; color: Theme.textPrimary }
+                    Text { text: root.page === "power" ? "Power" : root.page === "about" ? "About" : root.page === "appearance" ? "Appearance" : root.page === "keyboard" ? "Keyboard" : "Displays"; font.family: Theme.fontUi; font.pixelSize: 25; font.weight: Font.DemiBold; color: Theme.textPrimary }
                     Pages.DisplaysPage {
                         visible: root.page === "displays"
                         Layout.fillWidth: true
-                        Layout.alignment: Qt.AlignTop
+                        Layout.fillHeight: true
                         displayService: root.displayService
                         showHeader: false
                         showAdvanced: true
+                        scrollbarRightOffset: Math.max(0, (settingsPageArea.width - settingsPageColumn.width) / 2) + 20
                         onBackClicked: root.closeRequested()
                     }
                     Pages.PowerPage {
@@ -274,6 +316,7 @@ FloatingWindow {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         powerService: root.powerService
+                        scrollbarRightOffset: Math.max(0, (settingsPageArea.width - settingsPageColumn.width) / 2) + 20
                     }
                     Overlays.AboutPage {
                         visible: root.page === "about"
@@ -282,11 +325,22 @@ FloatingWindow {
                         platformService: root.platformService
                         compositorService: root.compositorService
                         systemDetailsService: root.systemDetailsService
+                        scrollbarRightOffset: Math.max(0, (settingsPageArea.width - settingsPageColumn.width) / 2) + 20
                     }
                     Overlays.AppearancePage {
                         visible: root.page === "appearance"
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        scrollbarRightOffset: Math.max(0, (settingsPageArea.width - settingsPageColumn.width) / 2) + 20
+                    }
+                    Overlays.KeyboardPage {
+                        visible: root.page === "keyboard"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        inputService: root.inputService
+                        compositorService: root.compositorService
+                        platformService: root.platformService
+                        scrollbarRightOffset: Math.max(0, (settingsPageArea.width - settingsPageColumn.width) / 2) + 20
                     }
                 }
             }

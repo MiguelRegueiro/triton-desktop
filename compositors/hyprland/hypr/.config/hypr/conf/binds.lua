@@ -1,6 +1,7 @@
 -- Keyboard and mouse bindings.
 
 local vars = require("conf.vars")
+local shortcuts = require("conf.keyboard-shortcuts")
 
 local main_mod = vars.main_mod
 local terminal = vars.terminal
@@ -17,7 +18,7 @@ local tts_or_media_toggle = "~/.config/hypr/scripts/ttsctl media-toggle"
 -- Overview, app search, and launchers.
 hl.bind(main_mod .. " + Super_L", hl.dsp.exec_cmd(menu), { release = true })
 hl.bind(main_mod .. " + Super_R", hl.dsp.exec_cmd(menu), { release = true })
-hl.bind(main_mod .. " + A", hl.dsp.exec_cmd(menu))
+hl.bind(shortcuts.get("launcher"), hl.dsp.exec_cmd(menu))
 
 hl.bind(main_mod .. " + Return", hl.dsp.exec_cmd(terminal))
 hl.bind(main_mod .. " + SHIFT + Return", hl.dsp.exec_cmd(terminal .. " -e fish -ic 'runin; exec fish'"))
@@ -122,11 +123,11 @@ hl.bind(main_mod .. " + CTRL + SHIFT + Up", hl.dsp.window.move({ direction = "up
 hl.bind(main_mod .. " + CTRL + SHIFT + Down", hl.dsp.window.move({ direction = "down" }))
 
 -- Clipboard, shell panels, power, input, screenshots, and utilities.
-hl.bind(main_mod .. " + V", hl.dsp.exec_cmd(clipboard_menu))
+hl.bind(shortcuts.get("clipboard"), hl.dsp.exec_cmd(clipboard_menu))
 hl.bind(main_mod .. " + T", hl.dsp.exec_cmd("~/.local/bin/triton-dictationctl toggle"), { release = true })
 hl.bind("F10", hl.dsp.exec_cmd("~/.local/bin/triton-dictationctl toggle"), { release = true })
 hl.bind("F7", hl.dsp.exec_cmd("~/.config/hypr/scripts/ttsctl speak-clipboard"), { release = true })
-hl.bind(main_mod .. " + CTRL + S", hl.dsp.exec_cmd("qs ipc call quicksettings toggle"))
+hl.bind(shortcuts.get("quick_settings"), hl.dsp.exec_cmd("qs ipc call quicksettings toggle"))
 hl.bind(main_mod .. " + SHIFT + S", hl.dsp.exec_cmd("~/.config/hypr/scripts/displayctl dpms toggle"), { locked = true })
 hl.bind(main_mod .. " + S", hl.dsp.exec_cmd(power_menu))
 
@@ -135,7 +136,7 @@ hl.bind(main_mod .. " + SHIFT + L", hl.dsp.exec_cmd(power_menu .. " shutdown"))
 hl.bind(main_mod .. " + SHIFT + P", hl.dsp.exec_cmd(power_menu .. " reboot"))
 hl.bind("CTRL + ALT + Delete", hl.dsp.exec_cmd(power_menu .. " logout"))
 
-hl.bind(main_mod .. " + Space", hl.dsp.exec_cmd("~/.config/hypr/scripts/input-toggle.sh"))
+hl.bind(shortcuts.get("input_language"), hl.dsp.exec_cmd("~/.config/hypr/scripts/input-toggle.sh"))
 hl.bind("F9", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh full"), { locked = true })
 hl.bind("SHIFT + F9", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh freeze-area"))
 hl.bind("ALT + F9", hl.dsp.exec_cmd("~/.config/hypr/scripts/screenshot.sh window 0.15"))
