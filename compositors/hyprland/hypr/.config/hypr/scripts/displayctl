@@ -390,9 +390,11 @@ case "${1:-status}" in
         fi
         previous="$(state)"
         if [ "$(jq -r '.mode' <<<"$previous")" = extend ]; then
-            dims="$(jq -cn --arg mode "$3" --argjson scale "$(scale_for "$2")" --argjson current "$current" --arg output "$2" '
+            dims="$(jq -cn --arg mode "$3" --argjson current "$current" --arg output "$2" '
                 ($mode | capture("^(?<w>[0-9]+)x(?<h>[0-9]+)@")) as $size |
-                ($current | map(select(.name == $output)) | .[0].transform) as $transform |
+                ($current | map(select(.name == $output)) | .[0]) as $monitor |
+                ($monitor.transform // 0) as $transform |
+                (if ($monitor.scale // 0) > 0 then $monitor.scale else 1 end) as $scale |
                 if ($transform % 2) == 1 then [($size.h | tonumber) / $scale, ($size.w | tonumber) / $scale]
                 else [($size.w | tonumber) / $scale, ($size.h | tonumber) / $scale] end')"
             positions="$(reflow_for "$current" "$2" "$(jq '.[0]' <<<"$dims")" "$(jq '.[1]' <<<"$dims")")" || exit 2
