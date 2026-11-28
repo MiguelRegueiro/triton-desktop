@@ -9,6 +9,18 @@ case "${1:-}" in
         printf 'os\t%s\n' "${PRETTY_NAME:-Linux}"
         printf 'kernel\t%s\n' "$(uname -r)"
         printf 'architecture\t%s\n' "$(uname -m)"
+        gpus=""
+        if command -v lspci >/dev/null 2>&1; then
+            gpus=$(lspci -mm 2>/dev/null | awk -F '"' '
+                $2 ~ /VGA compatible controller|3D controller|Display controller/ {
+                    printf "gpu\t%s %s\n", $4, $6
+                }
+            ')
+        fi
+        if [ -z "$gpus" ] && command -v nvidia-smi >/dev/null 2>&1; then
+            gpus=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | awk 'NF { printf "gpu\t%s\n", $0 }')
+        fi
+        [ -z "$gpus" ] || printf '%s\n' "$gpus"
         ;;
     cpu)
         printf 'model\t'

@@ -31,6 +31,31 @@ case "${1:-}" in
         printf 'os\tFreeBSD %s\n' "$release"
         printf 'kernel\t%s\n' "$(uname -r)"
         printf 'architecture\t%s\n' "$(uname -m)"
+        pciconf -lv 2>/dev/null | awk '
+            function emit() {
+                if (is_display && vendor != "" && device != "") {
+                    printf "gpu\t%s %s\n", vendor, device
+                }
+            }
+            /^[^[:space:]].*:/ {
+                emit()
+                vendor = ""
+                device = ""
+                is_display = 0
+            }
+            /^[[:space:]]*vendor = / {
+                vendor = $0
+                sub(/^[[:space:]]*vendor = /, "", vendor)
+                gsub(/[\047\"]/, "", vendor)
+            }
+            /^[[:space:]]*device = / {
+                device = $0
+                sub(/^[[:space:]]*device = /, "", device)
+                gsub(/[\047\"]/, "", device)
+            }
+            /^[[:space:]]*class = display[[:space:]]*$/ { is_display = 1 }
+            END { emit() }
+        '
         ;;
     cpu)
         printf 'model\t%s\n' "$(sysctl -n hw.model)"

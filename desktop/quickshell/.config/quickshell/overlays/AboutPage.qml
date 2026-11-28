@@ -127,7 +127,7 @@ Item {
 
             Rectangle {
                 Layout.fillWidth: true
-                Layout.preferredHeight: 190
+                Layout.preferredHeight: 128
                 radius: 18
                 color: QS.cardBg
                 border.width: 1
@@ -135,12 +135,15 @@ Item {
 
                 RowLayout {
                     anchors.fill: parent
-                    anchors.margins: 20
-                    spacing: 24
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    anchors.topMargin: 8
+                    anchors.bottomMargin: 8
+                    spacing: 10
 
                     Image {
-                        Layout.preferredWidth: 118
-                        Layout.preferredHeight: 150
+                        Layout.preferredWidth: 112
+                        Layout.preferredHeight: 112
                         source: Quickshell.shellPath("assets/triton-desktop-logo.png")
                         sourceSize.width: 236
                         sourceSize.height: 300
@@ -156,7 +159,7 @@ Item {
                             text: "Triton Desktop"
                             color: Theme.textPrimary
                             font.family: Theme.fontUi
-                            font.pixelSize: 28
+                            font.pixelSize: 22
                             font.weight: Font.DemiBold
                         }
 
@@ -165,44 +168,30 @@ Item {
                             text: "An opinionated desktop environment for Linux and FreeBSD."
                             color: Theme.textDim
                             font.family: Theme.fontUi
-                            font.pixelSize: 15
+                            font.pixelSize: 13
                             wrapMode: Text.WordWrap
                         }
 
-                        Rectangle {
-                            Layout.topMargin: 4
-                            Layout.preferredWidth: buildVersion.implicitWidth + 24
-                            Layout.preferredHeight: 30
-                            radius: 15
-                            color: QS.chipBg
-                            border.width: 1
-                            border.color: QS.chipBorder
-
-                            Text {
-                                id: buildVersion
-                                anchors.centerIn: parent
-                                text: root.desktopVersion
-                                color: Theme.textPrimary
-                                font.family: Theme.fontUi
-                                font.pixelSize: 12
-                                font.weight: Font.Medium
-                            }
-                        }
                     }
 
-                    Item { Layout.fillWidth: true }
                 }
             }
 
-            GridLayout {
+            ColumnLayout {
                 Layout.fillWidth: true
-                columns: 2
-                columnSpacing: 14
-                rowSpacing: 14
+                spacing: 12
+
+                Text {
+                    Layout.bottomMargin: -6
+                    text: "Software information"
+                    color: Theme.settingsSectionHeading.color
+                    font.family: Theme.settingsSectionHeading.fontFamily
+                    font.pixelSize: Theme.settingsSectionHeading.fontPixelSize
+                    font.weight: Theme.settingsSectionHeading.fontWeight
+                }
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignTop
                     implicitHeight: softwareInfo.implicitHeight + 32
                     radius: 16
                     color: QS.cardBg
@@ -213,109 +202,201 @@ Item {
                         id: softwareInfo
                         anchors.fill: parent
                         anchors.margins: 16
-                        spacing: 12
-
-                        Text {
-                            text: "Desktop"
-                            color: Theme.textPrimary
-                            font.family: Theme.fontUi
-                            font.pixelSize: 17
-                            font.weight: Font.DemiBold
-                        }
+                        spacing: 0
 
                         Repeater {
+                            id: softwareRows
                             model: [
+                                { label: "Triton Desktop", value: root.desktopVersion },
                                 { label: "Compositor", value: root.compositorVersion },
                                 { label: "Quickshell", value: root.quickshellVersion }
                             ]
-
-                            delegate: RowLayout {
+                            delegate: Item {
                                 required property var modelData
+                                required property int index
                                 Layout.fillWidth: true
-                                spacing: 12
+                                Layout.preferredHeight: 38
 
-                                Text {
-                                    text: `${modelData.label}:`
-                                    Layout.preferredWidth: 118
-                                    Layout.minimumWidth: 118
-                                    color: Theme.textDim
-                                    font.family: Theme.fontUi
-                                    font.pixelSize: 13
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.bottomMargin: 1
+                                    spacing: 12
+                                    Text {
+                                        text: modelData.label
+                                        Layout.preferredWidth: 140
+                                        Layout.minimumWidth: 140
+                                        color: Theme.textDim
+                                        font.family: Theme.fontUi
+                                        font.pixelSize: 13
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: modelData.value
+                                        color: Theme.textPrimary
+                                        font.family: Theme.fontUi
+                                        font.pixelSize: 13
+                                        horizontalAlignment: Text.AlignLeft
+                                        elide: Text.ElideMiddle
+                                        wrapMode: Text.NoWrap
+                                    }
                                 }
-
-                                Text {
-                                    Layout.fillWidth: true
-                                    Layout.maximumWidth: 240
-                                    text: modelData.value
-                                    color: Theme.textPrimary
-                                    font.family: Theme.fontUi
-                                    font.pixelSize: 13
-                                    horizontalAlignment: Text.AlignLeft
-                                    elide: Text.ElideMiddle
-                                    wrapMode: Text.NoWrap
+                                Rectangle {
+                                    visible: index < softwareRows.count - 1
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    height: 1
+                                    color: QS.cardBorder
                                 }
                             }
                         }
                     }
                 }
 
+                Text {
+                    Layout.topMargin: 4
+                    Layout.bottomMargin: -6
+                    text: "Hardware information"
+                    color: Theme.settingsSectionHeading.color
+                    font.family: Theme.settingsSectionHeading.fontFamily
+                    font.pixelSize: Theme.settingsSectionHeading.fontPixelSize
+                    font.weight: Theme.settingsSectionHeading.fontWeight
+                }
+
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.alignment: Qt.AlignTop
-                    implicitHeight: systemInfo.implicitHeight + 32
+                    implicitHeight: hardwareInfo.implicitHeight + 32
                     radius: 16
                     color: QS.cardBg
                     border.width: 1
                     border.color: QS.cardBorder
 
                     ColumnLayout {
-                        id: systemInfo
+                        id: hardwareInfo
                         anchors.fill: parent
                         anchors.margins: 16
-                        spacing: 12
-
-                        Text {
-                            text: "System"
-                            color: Theme.textPrimary
-                            font.family: Theme.fontUi
-                            font.pixelSize: 17
-                            font.weight: Font.DemiBold
-                        }
+                        spacing: 0
 
                         Repeater {
+                            id: hardwareRows
                             model: [
-                                { label: "Operating system", value: root.systemDetailsService.osName || root.platformService.name },
-                                { label: "Kernel", value: root.systemDetailsService.kernelVersion || "Loading…" },
-                                { label: "Architecture", value: root.systemDetailsService.architecture || "Loading…" },
-                                { label: "Processor", value: root.systemDetailsService.cpuModel || "Loading…" },
+                                { label: "Processor", value: root.systemDetailsService.cpuModel || "Loading…" }
+                            ].concat(root.systemDetailsService.gpuModels.map((gpu, index) => ({
+                                label: root.systemDetailsService.gpuModels.length > 1 ? `Graphics ${index + 1}` : "Graphics",
+                                value: gpu
+                            }))).concat([
                                 { label: "CPU cores", value: root.systemDetailsService.cpuCores || "Loading…" },
                                 { label: "Memory", value: root.systemDetailsService.ramTotalGb > 0 ? root.systemDetailsService.formatGb(root.systemDetailsService.ramTotalGb) : "Loading…" }
-                            ]
-
-                            delegate: RowLayout {
+                            ])
+                            delegate: Item {
                                 required property var modelData
+                                required property int index
                                 Layout.fillWidth: true
-                                spacing: 12
+                                Layout.preferredHeight: 38
 
-                                Text {
-                                    text: `${modelData.label}:`
-                                    Layout.preferredWidth: 118
-                                    Layout.minimumWidth: 118
-                                    color: Theme.textDim
-                                    font.family: Theme.fontUi
-                                    font.pixelSize: 13
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.bottomMargin: 1
+                                    spacing: 12
+                                    Text {
+                                        text: modelData.label
+                                        Layout.preferredWidth: 140
+                                        Layout.minimumWidth: 140
+                                        color: Theme.textDim
+                                        font.family: Theme.fontUi
+                                        font.pixelSize: 13
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: modelData.value
+                                        color: Theme.textPrimary
+                                        font.family: Theme.fontUi
+                                        font.pixelSize: 13
+                                        horizontalAlignment: Text.AlignLeft
+                                        elide: Text.ElideMiddle
+                                        wrapMode: Text.NoWrap
+                                    }
                                 }
+                                Rectangle {
+                                    visible: index < hardwareRows.count - 1
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    height: 1
+                                    color: QS.cardBorder
+                                }
+                            }
+                        }
+                    }
+                }
 
-                                Text {
-                                    Layout.fillWidth: true
-                                    Layout.maximumWidth: 280
-                                    text: modelData.value
-                                    color: Theme.textPrimary
-                                    font.family: Theme.fontUi
-                                    font.pixelSize: 13
-                                    horizontalAlignment: Text.AlignLeft
-                                    elide: Text.ElideMiddle
-                                    wrapMode: Text.NoWrap
+                Text {
+                    Layout.topMargin: 4
+                    Layout.bottomMargin: -6
+                    text: "Operating system"
+                    color: Theme.settingsSectionHeading.color
+                    font.family: Theme.settingsSectionHeading.fontFamily
+                    font.pixelSize: Theme.settingsSectionHeading.fontPixelSize
+                    font.weight: Theme.settingsSectionHeading.fontWeight
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: osInfo.implicitHeight + 32
+                    radius: 16
+                    color: QS.cardBg
+                    border.width: 1
+                    border.color: QS.cardBorder
+
+                    ColumnLayout {
+                        id: osInfo
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 0
+
+                        Repeater {
+                            id: osRows
+                            model: [
+                                { label: "Distribution", value: root.systemDetailsService.osName || root.platformService.name },
+                                { label: "Kernel", value: root.systemDetailsService.kernelVersion || "Loading…" },
+                                { label: "Architecture", value: root.systemDetailsService.architecture || "Loading…" }
+                            ]
+                            delegate: Item {
+                                required property var modelData
+                                required property int index
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 38
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.bottomMargin: 1
+                                    spacing: 12
+                                    Text {
+                                        text: modelData.label
+                                        Layout.preferredWidth: 140
+                                        Layout.minimumWidth: 140
+                                        color: Theme.textDim
+                                        font.family: Theme.fontUi
+                                        font.pixelSize: 13
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: modelData.value
+                                        color: Theme.textPrimary
+                                        font.family: Theme.fontUi
+                                        font.pixelSize: 13
+                                        horizontalAlignment: Text.AlignLeft
+                                        elide: Text.ElideMiddle
+                                        wrapMode: Text.NoWrap
+                                    }
+                                }
+                                Rectangle {
+                                    visible: index < osRows.count - 1
+                                    anchors.left: parent.left
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    height: 1
+                                    color: QS.cardBorder
                                 }
                             }
                         }

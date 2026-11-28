@@ -21,9 +21,9 @@ FloatingWindow {
     property string page: "displays"
     readonly property var settingsPages: [
         { id: "displays", label: "Displays", icon: "󰍹" },
-        { id: "power", label: "Power", icon: "󰂄" },
         { id: "appearance", label: "Appearance", icon: "󰏘" },
         { id: "keyboard", label: "Keyboard", icon: "󰌌" },
+        { id: "power", label: "Power", icon: "󰂄" },
         { id: "about", label: "System", icon: "󰋼" }
     ]
     signal closeRequested
