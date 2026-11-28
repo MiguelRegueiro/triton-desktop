@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import "../../theme/Theme.js" as Theme
+import "../../theme" as ThemePrefs
 import "../QuickSettingsStyle.js" as QS
 
 Item {
@@ -177,7 +178,7 @@ Item {
                     width: 8
                     height: 8
                     radius: 4
-                    color: Theme.accent
+                    color: ThemePrefs.AccentService.accent
 
                     anchors {
                         right: parent.right

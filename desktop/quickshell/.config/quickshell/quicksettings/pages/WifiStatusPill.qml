@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../theme/Theme.js" as Theme
+import "../../theme" as ThemePrefs
 import "../QuickSettingsStyle.js" as QS
 
 Rectangle {
@@ -37,7 +38,7 @@ Rectangle {
             width: 8
             height: 8
             radius: 4
-            color: pill.connecting ? Theme.accent : Theme.red
+            color: pill.connecting ? ThemePrefs.AccentService.accent : Theme.red
             opacity: 0.95
 
             SequentialAnimation on opacity {

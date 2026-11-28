@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import "../../components" as Components
 import "../../theme/Theme.js" as Theme
+import "../../theme" as ThemePrefs
 import "../QuickSettingsStyle.js" as QS
 
 // Slider row: [icon]  [label]  [slider]  [mute button]
@@ -247,7 +248,7 @@ Item {
                             width: slider.visualPosition * parent.width
                             height: parent.height
                             radius: parent.radius
-                            color: row.muted ? Qt.rgba(1, 1, 1, 0.25) : Theme.accent
+                            color: row.muted ? Qt.rgba(1, 1, 1, 0.25) : ThemePrefs.AccentService.accent
 
                             Behavior on color {
                                 ColorAnimation {

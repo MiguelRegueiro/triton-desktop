@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "widgets" as Widgets
 import "../components" as Components
 import "../theme/Theme.js" as Theme
+import "../theme" as ThemePrefs
 import "QuickSettingsStyle.js" as QS
 
 Item {
@@ -230,14 +231,14 @@ Item {
                     radius: 19
                     color: {
                         if (root.networkService.ethernetConnected)
-                            return ethernetHover.hovered ? QS.tileActiveBgHover : QS.tileActiveBg;
+                            return ethernetHover.hovered ? ThemePrefs.AccentService.tileActiveBgHover : ThemePrefs.AccentService.tileActiveBg;
 
                         return ethernetHover.hovered && root.networkService.ethernetCanToggle ? QS.cardBgHover : QS.cardBg;
                     }
                     border.width: 1
                     border.color: {
                         if (root.networkService.ethernetConnected)
-                            return ethernetHover.hovered ? QS.tileActiveBorderHover : QS.tileActiveBorder;
+                            return ethernetHover.hovered ? ThemePrefs.AccentService.tileActiveBorderHover : ThemePrefs.AccentService.tileActiveBorder;
 
                         return ethernetHover.hovered && root.networkService.ethernetCanToggle ? QS.cardBorderHover : QS.cardBorder;
                     }

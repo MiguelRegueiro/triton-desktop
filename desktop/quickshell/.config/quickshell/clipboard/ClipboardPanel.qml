@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Effects
 import "../components" as Components
 import "../theme/Theme.js" as Theme
+import "../theme" as ThemePrefs
 
 FocusScope {
     id: root
@@ -433,7 +434,7 @@ FocusScope {
                             color: root.textPrimary
                             font.family: Theme.fontUi
                             font.pixelSize: 13
-                            selectionColor: Theme.accent
+                            selectionColor: ThemePrefs.AccentService.accent
                             selectedTextColor: Theme.textPrimary
                             cursorVisible: activeFocus
                             clip: true

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../theme/Theme.js" as Theme
+import "../../theme" as ThemePrefs
 import "../QuickSettingsStyle.js" as QS
 
 Item {
@@ -327,9 +328,9 @@ Item {
                     required property var modelData
 
                     Layout.fillWidth: true
-                    border.color: active ? QS.tileActiveBorder : QS.cardBorder
+                    border.color: active ? ThemePrefs.AccentService.tileActiveBorder : QS.cardBorder
                     border.width: 1
-                    color: active ? QS.tileActiveBg : QS.cardBg
+                    color: active ? ThemePrefs.AccentService.tileActiveBg : QS.cardBg
                     height: 54
                     radius: 16
 

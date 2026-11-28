@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../theme/Theme.js" as Theme
+import "../../theme" as ThemePrefs
 import "../QuickSettingsStyle.js" as QS
 
 Rectangle {
@@ -85,7 +86,7 @@ Rectangle {
             Layout.preferredHeight: 40
             radius: 14
             color: QS.cardBg
-            border.color: passField.activeFocus ? QS.tileActiveBorderHover : QS.cardBorder
+            border.color: passField.activeFocus ? ThemePrefs.AccentService.tileActiveBorderHover : QS.cardBorder
             border.width: 1
 
             TextInput {
@@ -94,7 +95,7 @@ Rectangle {
                 font.family: Theme.fontUi
                 font.pixelSize: 13
                 color: Theme.textPrimary
-                selectionColor: Theme.accent
+                selectionColor: ThemePrefs.AccentService.accent
                 selectedTextColor: Theme.textPrimary
                 echoMode: root.controller.showPassword ? TextInput.Normal : TextInput.Password
                 focus: root.controller.connectSsid !== "" && root.controller.connectSecure
@@ -232,9 +233,9 @@ Rectangle {
                 Layout.preferredHeight: 34
                 radius: 17
                 opacity: root.controller.connecting ? 0.5 : 1
-                color: connectHover.hovered && !root.controller.connecting ? QS.tileActiveBgHover : QS.tileActiveBg
+                color: connectHover.hovered && !root.controller.connecting ? ThemePrefs.AccentService.tileActiveBgHover : ThemePrefs.AccentService.tileActiveBg
                 border.width: 1
-                border.color: connectHover.hovered && !root.controller.connecting ? QS.tileActiveBorderHover : QS.tileActiveBorder
+                border.color: connectHover.hovered && !root.controller.connecting ? ThemePrefs.AccentService.tileActiveBorderHover : ThemePrefs.AccentService.tileActiveBorder
 
                 Text {
                     anchors.centerIn: parent

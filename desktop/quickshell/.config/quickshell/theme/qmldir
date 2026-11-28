@@ -1,0 +1,2 @@
+module Triton.Theme
+singleton AccentService 1.0 AccentService.qml

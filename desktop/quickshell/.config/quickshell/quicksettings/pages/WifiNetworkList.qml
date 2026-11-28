@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic
 import Quickshell
 import "../../components" as Components
 import "../../theme/Theme.js" as Theme
+import "../../theme" as ThemePrefs
 import "../QuickSettingsStyle.js" as QS
 
 Flickable {
@@ -79,7 +80,7 @@ Flickable {
                 radius: 18
                 color: modelData.connected ? QS.cardActiveBg : (selectedForPrompt ? QS.cardBgHover : (wifiHover.hovered ? QS.cardBgHover : QS.cardBg))
                 border.width: 1
-                border.color: modelData.connected ? QS.cardActiveBorder : (selectedForPrompt ? QS.tileActiveBorder : (wifiHover.hovered ? QS.cardBorderHover : QS.cardBorder))
+                border.color: modelData.connected ? QS.cardActiveBorder : (selectedForPrompt ? ThemePrefs.AccentService.tileActiveBorder : (wifiHover.hovered ? QS.cardBorderHover : QS.cardBorder))
 
                 MouseArea {
                     anchors.fill: parent

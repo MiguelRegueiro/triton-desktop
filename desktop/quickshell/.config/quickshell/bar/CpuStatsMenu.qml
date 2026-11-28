@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../components" as Components
 import "../theme/Theme.js" as Theme
+import "../theme" as ThemePrefs
 
 PanelWindow {
     id: root
@@ -261,7 +262,7 @@ PanelWindow {
                                                 width: parent.width * Math.max(0, Math.min(100, modelData)) / 100
                                                 height: parent.height
                                                 radius: parent.radius
-                                                color: Theme.accent
+                                                color: ThemePrefs.AccentService.accent
                                             }
                                         }
 

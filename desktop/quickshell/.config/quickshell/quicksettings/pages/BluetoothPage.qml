@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic
 import Quickshell.Io
 import "../../theme/Theme.js" as Theme
+import "../../theme" as ThemePrefs
 import "../QuickSettingsStyle.js" as QS
 
 Item {
@@ -115,7 +116,7 @@ Item {
                     text: root.btOn ? "󰂯" : "󰂲"
                     font.family: Theme.fontIcons
                     font.pixelSize: 18
-                    color: root.btOn ? Theme.accent : Theme.textDim
+                    color: root.btOn ? ThemePrefs.AccentService.accent : Theme.textDim
                     Layout.preferredWidth: 24
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -138,9 +139,9 @@ Item {
                     width: 48
                     height: 26
                     radius: 13
-                    color: root.btOn ? QS.tileActiveBg : QS.chipBg
+                    color: root.btOn ? ThemePrefs.AccentService.tileActiveBg : QS.chipBg
                     border.width: 1
-                    border.color: root.btOn ? QS.tileActiveBorder : QS.chipBorder
+                    border.color: root.btOn ? ThemePrefs.AccentService.tileActiveBorder : QS.chipBorder
 
                     Rectangle {
                         width: 20

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../../theme/Theme.js" as Theme
+import "../../theme" as ThemePrefs
 import "../QuickSettingsStyle.js" as QS
 
 Item {
@@ -50,9 +51,9 @@ Item {
             Layout.fillWidth: true
             Layout.preferredHeight: 60
             radius: 16
-            color: root.policy.keepAwake ? QS.tileActiveBg : QS.cardBg
+            color: root.policy.keepAwake ? ThemePrefs.AccentService.tileActiveBg : QS.cardBg
             border.width: 1
-            border.color: root.policy.keepAwake ? QS.tileActiveBorder : QS.cardBorder
+            border.color: root.policy.keepAwake ? ThemePrefs.AccentService.tileActiveBorder : QS.cardBorder
 
             RowLayout {
                 anchors.fill: parent
@@ -82,7 +83,7 @@ Item {
                         width: 20; height: 20; radius: 10
                         x: root.policy.keepAwake ? parent.width - width - 4 : 4
                         anchors.verticalCenter: parent.verticalCenter
-                        color: root.policy.keepAwake ? QS.tileActiveBg : Theme.textDim
+                        color: root.policy.keepAwake ? ThemePrefs.AccentService.tileActiveBg : Theme.textDim
                     }
                 }
             }

@@ -6,6 +6,7 @@ import Quickshell
 import Quickshell.Wayland
 import "../components" as Components
 import "../theme/Theme.js" as Theme
+import "../theme" as ThemePrefs
 
 PanelWindow {
     id: root
@@ -258,7 +259,7 @@ PanelWindow {
                             progress.dragging = false;
                         }
                     }
-                    background: Rectangle { x: progress.leftPadding; y: progress.topPadding + progress.availableHeight / 2 - height / 2; width: progress.availableWidth; height: 8; radius: 4; color: Qt.rgba(1, 1, 1, 0.14); Rectangle { width: progress.visualPosition * parent.width; height: parent.height; radius: parent.radius; color: Theme.accent } }
+                    background: Rectangle { x: progress.leftPadding; y: progress.topPadding + progress.availableHeight / 2 - height / 2; width: progress.availableWidth; height: 8; radius: 4; color: Qt.rgba(1, 1, 1, 0.14); Rectangle { width: progress.visualPosition * parent.width; height: parent.height; radius: parent.radius; color: ThemePrefs.AccentService.accent } }
                     handle: Rectangle {
                         x: progress.leftPadding + progress.visualPosition * (progress.availableWidth - width)
                         y: progress.topPadding + progress.availableHeight / 2 - height / 2

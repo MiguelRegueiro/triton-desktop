@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../components" as Components
 import "../../theme/Theme.js" as Theme
+import "../../theme" as ThemePrefs
 import "../QuickSettingsStyle.js" as QS
 import "../widgets" as Widgets
 
@@ -124,7 +125,7 @@ FocusScope {
                 Components.WifiIcon {
                     height: 18
                     connected: wifiCtrl.wifiOn
-                    iconColor: Theme.accent
+                    iconColor: ThemePrefs.AccentService.accent
                     inactiveColor: Theme.textDim
                     Layout.preferredWidth: 24
                     Layout.preferredHeight: 18
@@ -147,9 +148,9 @@ FocusScope {
                     width: 48
                     height: 26
                     radius: 13
-                    color: wifiCtrl.wifiOn ? QS.tileActiveBg : QS.chipBg
+                    color: wifiCtrl.wifiOn ? ThemePrefs.AccentService.tileActiveBg : QS.chipBg
                     border.width: 1
-                    border.color: wifiCtrl.wifiOn ? QS.tileActiveBorder : QS.chipBorder
+                    border.color: wifiCtrl.wifiOn ? ThemePrefs.AccentService.tileActiveBorder : QS.chipBorder
 
                     Rectangle {
                         width: 20

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "../theme/Theme.js" as Theme
+import "../theme" as ThemePrefs
 
 Item {
     id: root
@@ -28,7 +29,7 @@ Item {
     readonly property real calendarSpacing: 4
     readonly property real calendarCellWidth: Math.max(1, Math.floor((root.width - root.calendarSpacing * (root.calendarColumns - 1)) / root.calendarColumns))
     readonly property real calendarGridWidth: root.calendarCellWidth * root.calendarColumns + root.calendarSpacing * (root.calendarColumns - 1)
-    readonly property color selectionBg: "#3266bd"
+    readonly property color selectionBg: ThemePrefs.AccentService.tileActiveBg
 
     function cellDate(index) {
         return new Date(root.visibleYear, root.visibleMonthIndex, index - root.firstWeekday + 1);

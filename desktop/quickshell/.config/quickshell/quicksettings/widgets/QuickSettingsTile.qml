@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../../components" as Components
 import "../../theme/Theme.js" as Theme
+import "../../theme" as ThemePrefs
 import "../QuickSettingsStyle.js" as QS
 
 // GNOME 43+ style horizontal tile
@@ -35,14 +36,14 @@ Rectangle {
     radius: pillShape ? height / 2 : Theme.qsRadius
     color: {
         if (tile.toggled)
-            return tile.hovered ? QS.tileActiveBgHover : QS.tileActiveBg;
+            return tile.hovered ? ThemePrefs.AccentService.tileActiveBgHover : ThemePrefs.AccentService.tileActiveBg;
 
         return tile.hovered ? QS.cardBgHover : QS.cardBg;
     }
     border.width: 1
     border.color: {
         if (tile.toggled)
-            return tile.hovered ? QS.tileActiveBorderHover : QS.tileActiveBorder;
+            return tile.hovered ? ThemePrefs.AccentService.tileActiveBorderHover : ThemePrefs.AccentService.tileActiveBorder;
 
         return tile.hovered ? QS.cardBorderHover : QS.cardBorder;
     }

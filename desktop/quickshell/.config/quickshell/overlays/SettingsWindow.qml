@@ -5,6 +5,7 @@ import "." as Overlays
 import "../quicksettings/pages" as Pages
 import "../quicksettings/QuickSettingsStyle.js" as QS
 import "../theme/Theme.js" as Theme
+import "../theme" as ThemePrefs
 
 FloatingWindow {
     id: root
@@ -92,10 +93,10 @@ FloatingWindow {
                         Layout.topMargin: 8
                         Layout.preferredHeight: 44
                         radius: 10
-                        color: root.page === "displays" ? Qt.rgba(0.20, 0.40, 0.74, displayNavHover.hovered ? 0.58 : 0.48)
+                        color: root.page === "displays" ? ThemePrefs.AccentService.tileActiveBg
                                                         : displayNavHover.hovered ? QS.cardBgHover : QS.cardBg
                         border.width: 1
-                        border.color: root.page === "displays" ? Qt.rgba(0.40, 0.59, 0.89, 0.46)
+                        border.color: root.page === "displays" ? ThemePrefs.AccentService.tileActiveBorder
                                                                : displayNavHover.hovered ? QS.cardBorderHover : QS.cardBorder
                         Item {
                             anchors.centerIn: parent
@@ -130,10 +131,10 @@ FloatingWindow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 44
                         radius: 10
-                        color: root.page === "power" ? Qt.rgba(0.20, 0.40, 0.74, powerNavHover.hovered ? 0.58 : 0.48)
+                        color: root.page === "power" ? ThemePrefs.AccentService.tileActiveBg
                                                      : powerNavHover.hovered ? QS.cardBgHover : QS.cardBg
                         border.width: 1
-                        border.color: root.page === "power" ? Qt.rgba(0.40, 0.59, 0.89, 0.46)
+                        border.color: root.page === "power" ? ThemePrefs.AccentService.tileActiveBorder
                                                             : powerNavHover.hovered ? QS.cardBorderHover : QS.cardBorder
                         Item {
                             anchors.centerIn: parent
@@ -168,10 +169,48 @@ FloatingWindow {
                         Layout.fillWidth: true
                         Layout.preferredHeight: 44
                         radius: 10
-                        color: root.page === "about" ? Qt.rgba(0.20, 0.40, 0.74, aboutNavHover.hovered ? 0.58 : 0.48)
+                        color: root.page === "appearance" ? ThemePrefs.AccentService.tileActiveBg
+                                                             : appearanceNavHover.hovered ? QS.cardBgHover : QS.cardBg
+                        border.width: 1
+                        border.color: root.page === "appearance" ? ThemePrefs.AccentService.tileActiveBorder
+                                                                  : appearanceNavHover.hovered ? QS.cardBorderHover : QS.cardBorder
+                        Item {
+                            anchors.centerIn: parent
+                            width: 112
+                            height: parent.height
+                            Text {
+                                id: appearanceNavIcon
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 20
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "󰏘"
+                                font.family: Theme.fontIcons
+                                font.pixelSize: 18
+                                color: Theme.textPrimary
+                            }
+                            Text {
+                                anchors.left: appearanceNavIcon.right
+                                anchors.leftMargin: 8
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Appearance"
+                                font.family: Theme.fontUi
+                                font.pixelSize: 14
+                                font.weight: Font.Medium
+                                color: Theme.textPrimary
+                            }
+                        }
+                        HoverHandler { id: appearanceNavHover; cursorShape: Qt.PointingHandCursor }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.page = "appearance" }
+                    }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 44
+                        radius: 10
+                        color: root.page === "about" ? ThemePrefs.AccentService.tileActiveBg
                                                       : aboutNavHover.hovered ? QS.cardBgHover : QS.cardBg
                         border.width: 1
-                        border.color: root.page === "about" ? Qt.rgba(0.40, 0.59, 0.89, 0.46)
+                        border.color: root.page === "about" ? ThemePrefs.AccentService.tileActiveBorder
                                                              : aboutNavHover.hovered ? QS.cardBorderHover : QS.cardBorder
                         Item {
                             anchors.centerIn: parent
@@ -220,7 +259,7 @@ FloatingWindow {
                     anchors.bottom: parent.bottom
                     spacing: 10
 
-                    Text { text: root.page === "power" ? "Power" : root.page === "about" ? "About" : "Displays"; font.family: Theme.fontUi; font.pixelSize: 25; font.weight: Font.DemiBold; color: Theme.textPrimary }
+                    Text { text: root.page === "power" ? "Power" : root.page === "about" ? "About" : root.page === "appearance" ? "Appearance" : "Displays"; font.family: Theme.fontUi; font.pixelSize: 25; font.weight: Font.DemiBold; color: Theme.textPrimary }
                     Pages.DisplaysPage {
                         visible: root.page === "displays"
                         Layout.fillWidth: true
@@ -243,6 +282,11 @@ FloatingWindow {
                         platformService: root.platformService
                         compositorService: root.compositorService
                         systemDetailsService: root.systemDetailsService
+                    }
+                    Overlays.AppearancePage {
+                        visible: root.page === "appearance"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
                     }
                 }
             }

@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../theme/Theme.js" as Theme
+import "../theme" as ThemePrefs
 
 Item {
     id: root
@@ -37,7 +38,7 @@ Item {
             width: Math.max(14, countText.implicitWidth + 6)
             height: 14
             radius: 7
-            color: Theme.accent
+            color: ThemePrefs.AccentService.accent
 
             anchors {
                 right: parent.right
