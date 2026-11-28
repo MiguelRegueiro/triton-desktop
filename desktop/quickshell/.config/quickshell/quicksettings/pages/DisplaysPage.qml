@@ -253,7 +253,7 @@ Item {
 
     ColumnLayout {
         anchors.fill: parent
-        spacing: 8
+        spacing: 10
 
         Rectangle {
             visible: root.showHeader
@@ -365,8 +365,7 @@ Item {
             id: layoutCanvas
 
             Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.preferredHeight: 300
+            Layout.preferredHeight: 400
             clip: true
             color: QS.cardBg
             radius: 16

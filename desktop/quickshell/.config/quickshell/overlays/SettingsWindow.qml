@@ -206,38 +206,44 @@ FloatingWindow {
                 }
             }
 
-            ColumnLayout {
+            Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.leftMargin: 28
                 Layout.rightMargin: 28
                 Layout.topMargin: 24
                 Layout.bottomMargin: 24
-                spacing: 6
+                ColumnLayout {
+                    width: Math.min(parent.width, 960)
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.top: parent.top
+                    anchors.bottom: parent.bottom
+                    spacing: 10
 
-                Text { text: root.page === "power" ? "Power" : root.page === "about" ? "About" : "Displays"; font.family: Theme.fontUi; font.pixelSize: 25; font.weight: Font.DemiBold; color: Theme.textPrimary }
-                Pages.DisplaysPage {
-                    visible: root.page === "displays"
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    displayService: root.displayService
-                    showHeader: false
-                    showAdvanced: true
-                    onBackClicked: root.closeRequested()
-                }
-                Pages.PowerPage {
-                    visible: root.page === "power"
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    powerService: root.powerService
-                }
-                Overlays.AboutPage {
-                    visible: root.page === "about"
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    platformService: root.platformService
-                    compositorService: root.compositorService
-                    systemDetailsService: root.systemDetailsService
+                    Text { text: root.page === "power" ? "Power" : root.page === "about" ? "About" : "Displays"; font.family: Theme.fontUi; font.pixelSize: 25; font.weight: Font.DemiBold; color: Theme.textPrimary }
+                    Pages.DisplaysPage {
+                        visible: root.page === "displays"
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignTop
+                        displayService: root.displayService
+                        showHeader: false
+                        showAdvanced: true
+                        onBackClicked: root.closeRequested()
+                    }
+                    Pages.PowerPage {
+                        visible: root.page === "power"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        powerService: root.powerService
+                    }
+                    Overlays.AboutPage {
+                        visible: root.page === "about"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        platformService: root.platformService
+                        compositorService: root.compositorService
+                        systemDetailsService: root.systemDetailsService
+                    }
                 }
             }
         }
