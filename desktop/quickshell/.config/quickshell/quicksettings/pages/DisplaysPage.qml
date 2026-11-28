@@ -8,6 +8,7 @@ Item {
     id: root
 
     required property var displayService
+    property real scrollbarRightOffset: 0
     property bool menuOpen: false
     property bool showHeader: true
     property bool showAdvanced: false
@@ -252,9 +253,19 @@ Item {
 
     implicitHeight: 620
 
-    ColumnLayout {
+    Flickable {
+        id: displaysScroll
         anchors.fill: parent
-        spacing: 10
+        contentWidth: width
+        contentHeight: displayContent.height
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        acceptedButtons: Qt.NoButton
+        ColumnLayout {
+            id: displayContent
+            width: Math.max(0, displaysScroll.width - 28)
+            height: implicitHeight
+            spacing: 10
 
         Rectangle {
             visible: root.showHeader
@@ -366,7 +377,7 @@ Item {
             id: layoutCanvas
 
             Layout.fillWidth: true
-            Layout.preferredHeight: 400
+            Layout.preferredHeight: root.showAdvanced ? 360 : 400
             clip: true
             color: QS.cardBg
             radius: 16
@@ -394,9 +405,9 @@ Item {
                     width: Math.max(80, Math.round(logicalWidth * root.layoutScale))
                     height: Math.max(72, Math.round(logicalHeight * root.layoutScale))
                     radius: 12
-                    color: selected ? Qt.rgba(0.24, 0.39, 0.69, 0.83) : Qt.rgba(0.19, 0.21, 0.25, 0.95)
+                    color: selected ? ThemePrefs.AccentService.tileActiveBg : Qt.rgba(0.22, 0.22, 0.23, 0.95)
                     border.width: selected ? 2 : 1
-                    border.color: selected ? Theme.blue : QS.cardBorderHover
+                    border.color: selected ? Qt.lighter(ThemePrefs.AccentService.accent, 1.3) : QS.cardBorderHover
                     z: dragArea.pressed ? 2 : 1
 
                     Behavior on x { enabled: !dragArea.pressed; NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
@@ -409,7 +420,7 @@ Item {
                         anchors.topMargin: 9
                         anchors.rightMargin: 11
                         text: "Primary"
-                        color: layoutMonitor.selected ? Theme.textPrimary : Theme.blue
+                        color: layoutMonitor.selected ? Theme.textPrimary : ThemePrefs.AccentService.accent
                         font.family: Theme.fontUi
                         font.pixelSize: 10
                         font.weight: Font.Medium
@@ -510,9 +521,9 @@ Item {
                 x: Math.round((parent.width - width) / 2)
                 y: Math.round((parent.height - height) / 2 + 8)
                 radius: 14
-                color: Qt.rgba(0.24, 0.39, 0.69, 0.83)
+                color: ThemePrefs.AccentService.tileActiveBg
                 border.width: 2
-                border.color: Theme.blue
+                border.color: ThemePrefs.AccentService.accent
 
                 Row {
                     anchors.centerIn: parent
@@ -556,8 +567,8 @@ Item {
                 width: dropHint.implicitWidth + 24
                 height: 26
                 radius: 13
-                color: Qt.rgba(0.13, 0.2, 0.34, 0.95)
-                border.color: Theme.blue
+                color: ThemePrefs.AccentService.tileActiveBg
+                border.color: ThemePrefs.AccentService.accent
                 border.width: 1
                 visible: root.displayService.mode === "extend" && root.dragActive && root.dropPreview !== null
                 z: 3
@@ -589,9 +600,9 @@ Item {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 42
                     radius: 12
-                    color: selected ? Qt.rgba(0.24, 0.39, 0.69, 0.68) : QS.cardBg
+                    color: selected ? ThemePrefs.AccentService.tileActiveBg : QS.cardBg
                     border.width: 1
-                    border.color: selected ? Theme.blue : QS.cardBorder
+                    border.color: selected ? ThemePrefs.AccentService.accent : QS.cardBorder
 
                     RowLayout {
                         anchors.fill: parent
@@ -610,7 +621,7 @@ Item {
                         Text {
                             visible: parent.parent.primary
                             text: "Primary"
-                            color: parent.parent.selected ? Theme.textPrimary : Theme.blue
+                            color: parent.parent.selected ? Theme.textPrimary : ThemePrefs.AccentService.accent
                             font.family: Theme.fontUi
                             font.pixelSize: 10
                         }
@@ -712,6 +723,57 @@ Item {
             font.pixelSize: 11
             text: root.displayService.lastError
             visible: root.displayService.lastError.length > 0
+        }
+    }
+    }
+    Item {
+        id: displaysScrollTrack
+        width: 14
+        z: 10
+        visible: displaysScroll.contentHeight > displaysScroll.height + 1
+        readonly property real thumbHeight: Math.max(28, height * displaysScroll.visibleArea.heightRatio)
+        readonly property real maxContentY: Math.max(0, displaysScroll.contentHeight - displaysScroll.height)
+
+        function moveTo(pointerY) {
+            const travel = Math.max(1, height - thumbHeight);
+            const next = Math.max(0, Math.min(travel, pointerY - thumbHeight / 2));
+            displaysScroll.contentY = maxContentY * next / travel;
+        }
+
+        anchors {
+            top: displaysScroll.top
+            bottom: displaysScroll.bottom
+            right: displaysScroll.right
+            topMargin: 10
+            bottomMargin: 10
+            rightMargin: 3 - root.scrollbarRightOffset
+        }
+
+        Rectangle {
+            anchors { top: parent.top; bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+            width: 3
+            radius: width / 2
+            color: Qt.rgba(0.851, 0.867, 0.902, 0.16)
+        }
+        Rectangle {
+            id: displaysScrollThumb
+            width: displaysScrollDrag.containsMouse || displaysScrollDrag.pressed ? 9 : 5
+            height: displaysScrollTrack.thumbHeight
+            radius: width / 2
+            color: Qt.rgba(0.851, 0.867, 0.902, displaysScrollDrag.containsMouse || displaysScrollDrag.pressed ? 0.68 : 0.42)
+            x: (parent.width - width) / 2
+            y: displaysScrollTrack.maxContentY > 0
+               ? (parent.height - height) * displaysScroll.contentY / displaysScrollTrack.maxContentY
+               : 0
+            Behavior on width { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+        }
+        MouseArea {
+            id: displaysScrollDrag
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            onPressed: mouse => displaysScrollTrack.moveTo(mouse.y)
+            onPositionChanged: mouse => { if (pressed) displaysScrollTrack.moveTo(mouse.y); }
         }
     }
 }

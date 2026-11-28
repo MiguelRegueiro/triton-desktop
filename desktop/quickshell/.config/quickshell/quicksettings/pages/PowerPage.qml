@@ -8,6 +8,7 @@ Item {
     id: root
 
     required property var powerService
+    property real scrollbarRightOffset: 0
     readonly property bool available: powerService && powerService.available
     readonly property var policy: powerService || ({ screenOff: 0, lock: 20, suspend: 0, powerButton: "system", keepAwake: false, busy: true, lastError: "", available: false })
     readonly property var timerOptions: [
@@ -42,10 +43,19 @@ Item {
         return option ? option.label : "System default";
     }
 
-    ColumnLayout {
+    Flickable {
+        id: powerScroll
         anchors.fill: parent
-        spacing: 12
-        visible: root.available
+        contentWidth: width
+        contentHeight: powerContent.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        acceptedButtons: Qt.NoButton
+        ColumnLayout {
+            id: powerContent
+            width: Math.max(0, powerScroll.width - 28)
+            spacing: 12
+            visible: root.available
 
         Rectangle {
             Layout.fillWidth: true
@@ -159,7 +169,58 @@ Item {
             wrapMode: Text.WordWrap
         }
 
-        Item { Layout.fillHeight: true }
+        }
+    }
+
+    Item {
+        id: powerScrollTrack
+        width: 14
+        z: 10
+        visible: powerScroll.contentHeight > powerScroll.height + 1
+        readonly property real thumbHeight: Math.max(28, height * powerScroll.visibleArea.heightRatio)
+        readonly property real maxContentY: Math.max(0, powerScroll.contentHeight - powerScroll.height)
+
+        function moveTo(pointerY) {
+            const travel = Math.max(1, height - thumbHeight);
+            const next = Math.max(0, Math.min(travel, pointerY - thumbHeight / 2));
+            powerScroll.contentY = maxContentY * next / travel;
+        }
+
+        anchors {
+            top: powerScroll.top
+            bottom: powerScroll.bottom
+            right: powerScroll.right
+            topMargin: 10
+            bottomMargin: 10
+            rightMargin: 3 - root.scrollbarRightOffset
+        }
+
+        Rectangle {
+            anchors { top: parent.top; bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+            width: 3
+            radius: width / 2
+            color: Qt.rgba(0.851, 0.867, 0.902, 0.16)
+        }
+        Rectangle {
+            id: powerScrollThumb
+            width: powerScrollDrag.containsMouse || powerScrollDrag.pressed ? 9 : 5
+            height: powerScrollTrack.thumbHeight
+            radius: width / 2
+            color: Qt.rgba(0.851, 0.867, 0.902, powerScrollDrag.containsMouse || powerScrollDrag.pressed ? 0.68 : 0.42)
+            x: (parent.width - width) / 2
+            y: powerScrollTrack.maxContentY > 0
+               ? (parent.height - height) * powerScroll.contentY / powerScrollTrack.maxContentY
+               : 0
+            Behavior on width { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+        }
+        MouseArea {
+            id: powerScrollDrag
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            onPressed: mouse => powerScrollTrack.moveTo(mouse.y)
+            onPositionChanged: mouse => { if (pressed) powerScrollTrack.moveTo(mouse.y); }
+        }
     }
 
     Text {

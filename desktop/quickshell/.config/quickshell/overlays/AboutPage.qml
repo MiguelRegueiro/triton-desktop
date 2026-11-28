@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -11,6 +12,7 @@ Item {
     required property var platformService
     required property var compositorService
     required property var systemDetailsService
+    property real scrollbarRightOffset: 0
 
     property string desktopVersion: "Loading…"
     property string quickshellVersion: "Loading…"
@@ -110,16 +112,17 @@ Item {
     }
 
     Flickable {
+        id: aboutScroll
         anchors.fill: parent
         contentWidth: width
         contentHeight: aboutContent.implicitHeight
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-
+        acceptedButtons: Qt.NoButton
         ColumnLayout {
             id: aboutContent
 
-            width: parent.width
+            width: Math.max(0, aboutScroll.width - 28)
             spacing: 16
 
             Rectangle {
@@ -319,6 +322,57 @@ Item {
                     }
                 }
             }
+        }
+    }
+
+    Item {
+        id: aboutScrollTrack
+        width: 14
+        z: 10
+        visible: aboutScroll.contentHeight > aboutScroll.height + 1
+        readonly property real thumbHeight: Math.max(28, height * aboutScroll.visibleArea.heightRatio)
+        readonly property real maxContentY: Math.max(0, aboutScroll.contentHeight - aboutScroll.height)
+
+        function moveTo(pointerY) {
+            const travel = Math.max(1, height - thumbHeight);
+            const next = Math.max(0, Math.min(travel, pointerY - thumbHeight / 2));
+            aboutScroll.contentY = maxContentY * next / travel;
+        }
+
+        anchors {
+            top: aboutScroll.top
+            bottom: aboutScroll.bottom
+            right: aboutScroll.right
+            topMargin: 10
+            bottomMargin: 10
+            rightMargin: 3 - root.scrollbarRightOffset
+        }
+
+        Rectangle {
+            anchors { top: parent.top; bottom: parent.bottom; horizontalCenter: parent.horizontalCenter }
+            width: 3
+            radius: width / 2
+            color: Qt.rgba(0.851, 0.867, 0.902, 0.16)
+        }
+        Rectangle {
+            id: aboutScrollThumb
+            width: aboutScrollDrag.containsMouse || aboutScrollDrag.pressed ? 9 : 5
+            height: aboutScrollTrack.thumbHeight
+            radius: width / 2
+            color: Qt.rgba(0.851, 0.867, 0.902, aboutScrollDrag.containsMouse || aboutScrollDrag.pressed ? 0.68 : 0.42)
+            x: (parent.width - width) / 2
+            y: aboutScrollTrack.maxContentY > 0
+               ? (parent.height - height) * aboutScroll.contentY / aboutScrollTrack.maxContentY
+               : 0
+            Behavior on width { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+        }
+        MouseArea {
+            id: aboutScrollDrag
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+            onPressed: mouse => aboutScrollTrack.moveTo(mouse.y)
+            onPositionChanged: mouse => { if (pressed) aboutScrollTrack.moveTo(mouse.y); }
         }
     }
 }
