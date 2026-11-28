@@ -19,6 +19,13 @@ FloatingWindow {
     property var targetScreen: null
     property bool open: false
     property string page: "displays"
+    readonly property var settingsPages: [
+        { id: "displays", label: "Displays", icon: "󰍹" },
+        { id: "power", label: "Power", icon: "󰂄" },
+        { id: "appearance", label: "Appearance", icon: "󰏘" },
+        { id: "keyboard", label: "Keyboard", icon: "󰌌" },
+        { id: "about", label: "System", icon: "󰋼" }
+    ]
     signal closeRequested
 
     screen: targetScreen
@@ -70,7 +77,7 @@ FloatingWindow {
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 18
+                    anchors.margins: 12
                     spacing: 12
 
                     Item {
@@ -89,196 +96,58 @@ FloatingWindow {
                             onPressed: root.startSystemMove()
                         }
                     }
-                    Rectangle {
+                    ColumnLayout {
                         Layout.fillWidth: true
                         Layout.topMargin: 8
-                        Layout.preferredHeight: 44
-                        radius: 10
-                        color: root.page === "displays" ? ThemePrefs.AccentService.tileActiveBg
-                                                        : displayNavHover.hovered ? QS.cardBgHover : QS.cardBg
-                        border.width: 1
-                        border.color: root.page === "displays" ? ThemePrefs.AccentService.tileActiveBorder
-                                                               : displayNavHover.hovered ? QS.cardBorderHover : QS.cardBorder
-                        Item {
-                            anchors.centerIn: parent
-                            width: 96
-                            height: parent.height
-                            Text {
-                                id: displaysNavIcon
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 20
-                                horizontalAlignment: Text.AlignHCenter
-                                text: "󰍹"
-                                font.family: Theme.fontIcons
-                                font.pixelSize: 18
-                                color: Theme.textPrimary
-                            }
-                            Text {
-                                anchors.left: displaysNavIcon.right
-                                anchors.leftMargin: 8
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "Displays"
-                                font.family: Theme.fontUi
-                                font.pixelSize: 14
-                                font.weight: Font.Medium
-                                color: Theme.textPrimary
-                            }
-                        }
-                        HoverHandler { id: displayNavHover; cursorShape: Qt.PointingHandCursor }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.page = "displays" }
-                    }
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 44
-                        radius: 10
-                        color: root.page === "power" ? ThemePrefs.AccentService.tileActiveBg
-                                                     : powerNavHover.hovered ? QS.cardBgHover : QS.cardBg
-                        border.width: 1
-                        border.color: root.page === "power" ? ThemePrefs.AccentService.tileActiveBorder
-                                                            : powerNavHover.hovered ? QS.cardBorderHover : QS.cardBorder
-                        Item {
-                            anchors.centerIn: parent
-                            width: 96
-                            height: parent.height
-                            Text {
-                                id: powerNavIcon
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 20
-                                horizontalAlignment: Text.AlignHCenter
-                                text: "󰂄"
-                                font.family: Theme.fontIcons
-                                font.pixelSize: 18
-                                color: Theme.textPrimary
-                            }
-                            Text {
-                                anchors.left: powerNavIcon.right
-                                anchors.leftMargin: 8
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "Power"
-                                font.family: Theme.fontUi
-                                font.pixelSize: 14
-                                font.weight: Font.Medium
-                                color: Theme.textPrimary
+                        spacing: 4
+
+                        Repeater {
+                            model: root.settingsPages
+                            delegate: Rectangle {
+                                id: settingsNavRow
+                                required property var modelData
+                                readonly property bool selected: root.page === modelData.id
+
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 42
+                                radius: 9
+                                color: selected
+                                       ? Qt.rgba(1, 1, 1, 0.10)
+                                       : navRowHover.hovered ? Qt.rgba(1, 1, 1, 0.055) : "transparent"
+                                border.width: 0
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 12
+                                    spacing: 12
+
+                                    Text {
+                                        Layout.preferredWidth: 22
+                                        horizontalAlignment: Text.AlignHCenter
+                                        text: settingsNavRow.modelData.icon
+                                        font.family: Theme.fontIcons
+                                        font.pixelSize: 18
+                                        color: settingsNavRow.selected ? Theme.textPrimary : Theme.textDim
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: settingsNavRow.modelData.label
+                                        font.family: Theme.fontUi
+                                        font.pixelSize: 14
+                                        font.weight: settingsNavRow.selected ? Font.DemiBold : Font.Medium
+                                        color: Theme.textPrimary
+                                    }
+                                }
+
+                                HoverHandler { id: navRowHover; cursorShape: Qt.PointingHandCursor }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.page = settingsNavRow.modelData.id
+                                }
                             }
                         }
-                        HoverHandler { id: powerNavHover; cursorShape: Qt.PointingHandCursor }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.page = "power" }
-                    }
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 44
-                        radius: 10
-                        color: root.page === "appearance" ? ThemePrefs.AccentService.tileActiveBg
-                                                             : appearanceNavHover.hovered ? QS.cardBgHover : QS.cardBg
-                        border.width: 1
-                        border.color: root.page === "appearance" ? ThemePrefs.AccentService.tileActiveBorder
-                                                                  : appearanceNavHover.hovered ? QS.cardBorderHover : QS.cardBorder
-                        Item {
-                            anchors.centerIn: parent
-                            width: 112
-                            height: parent.height
-                            Text {
-                                id: appearanceNavIcon
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 20
-                                horizontalAlignment: Text.AlignHCenter
-                                text: "󰏘"
-                                font.family: Theme.fontIcons
-                                font.pixelSize: 18
-                                color: Theme.textPrimary
-                            }
-                            Text {
-                                anchors.left: appearanceNavIcon.right
-                                anchors.leftMargin: 8
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "Appearance"
-                                font.family: Theme.fontUi
-                                font.pixelSize: 14
-                                font.weight: Font.Medium
-                                color: Theme.textPrimary
-                            }
-                        }
-                        HoverHandler { id: appearanceNavHover; cursorShape: Qt.PointingHandCursor }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.page = "appearance" }
-                    }
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 44
-                        radius: 10
-                        color: root.page === "keyboard" ? ThemePrefs.AccentService.tileActiveBg
-                                                         : keyboardNavHover.hovered ? QS.cardBgHover : QS.cardBg
-                        border.width: 1
-                        border.color: root.page === "keyboard" ? ThemePrefs.AccentService.tileActiveBorder
-                                                               : keyboardNavHover.hovered ? QS.cardBorderHover : QS.cardBorder
-                        Item {
-                            anchors.centerIn: parent
-                            width: 104
-                            height: parent.height
-                            Text {
-                                id: keyboardNavIcon
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 20
-                                horizontalAlignment: Text.AlignHCenter
-                                text: "󰌌"
-                                font.family: Theme.fontIcons
-                                font.pixelSize: 18
-                                color: Theme.textPrimary
-                            }
-                            Text {
-                                anchors.left: keyboardNavIcon.right
-                                anchors.leftMargin: 8
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "Keyboard"
-                                font.family: Theme.fontUi
-                                font.pixelSize: 14
-                                font.weight: Font.Medium
-                                color: Theme.textPrimary
-                            }
-                        }
-                        HoverHandler { id: keyboardNavHover; cursorShape: Qt.PointingHandCursor }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.page = "keyboard" }
-                    }
-                    Rectangle {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 44
-                        radius: 10
-                        color: root.page === "about" ? ThemePrefs.AccentService.tileActiveBg
-                                                      : aboutNavHover.hovered ? QS.cardBgHover : QS.cardBg
-                        border.width: 1
-                        border.color: root.page === "about" ? ThemePrefs.AccentService.tileActiveBorder
-                                                             : aboutNavHover.hovered ? QS.cardBorderHover : QS.cardBorder
-                        Item {
-                            anchors.centerIn: parent
-                            width: 96
-                            height: parent.height
-                            Text {
-                                id: aboutNavIcon
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: 20
-                                horizontalAlignment: Text.AlignHCenter
-                                text: "󰋼"
-                                font.family: Theme.fontIcons
-                                font.pixelSize: 18
-                                color: Theme.textPrimary
-                            }
-                            Text {
-                                anchors.left: aboutNavIcon.right
-                                anchors.leftMargin: 8
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: "About"
-                                font.family: Theme.fontUi
-                                font.pixelSize: 14
-                                font.weight: Font.Medium
-                                color: Theme.textPrimary
-                            }
-                        }
-                        HoverHandler { id: aboutNavHover; cursorShape: Qt.PointingHandCursor }
-                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.page = "about" }
                     }
                     Item { Layout.fillHeight: true }
                 }
@@ -300,7 +169,7 @@ FloatingWindow {
                     anchors.bottom: parent.bottom
                     spacing: 10
 
-                    Text { text: root.page === "power" ? "Power" : root.page === "about" ? "About" : root.page === "appearance" ? "Appearance" : root.page === "keyboard" ? "Keyboard" : "Displays"; font.family: Theme.fontUi; font.pixelSize: 25; font.weight: Font.DemiBold; color: Theme.textPrimary }
+                    Text { text: root.page === "power" ? "Power" : root.page === "about" ? "System" : root.page === "appearance" ? "Appearance" : root.page === "keyboard" ? "Keyboard" : "Displays"; font.family: Theme.fontUi; font.pixelSize: 25; font.weight: Font.DemiBold; color: Theme.textPrimary }
                     Pages.DisplaysPage {
                         visible: root.page === "displays"
                         Layout.fillWidth: true
