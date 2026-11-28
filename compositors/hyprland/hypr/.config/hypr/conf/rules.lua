@@ -124,7 +124,7 @@ hl.window_rule({
 
 hl.window_rule({
     name = "quickshell-settings",
-    match = { title = "^Quickshell Settings$" },
+    match = { title = "^(Quickshell|Triton) Settings$" },
     float = true,
     center = true,
     no_blur = false,

@@ -26,6 +26,12 @@ ram_summary() {
 }
 
 case "${1:-}" in
+    about)
+        release=$(freebsd-version -u 2>/dev/null || uname -r)
+        printf 'os\tFreeBSD %s\n' "$release"
+        printf 'kernel\t%s\n' "$(uname -r)"
+        printf 'architecture\t%s\n' "$(uname -m)"
+        ;;
     cpu)
         printf 'model\t%s\n' "$(sysctl -n hw.model)"
         printf 'cores\t%s\n' "$(sysctl -n hw.ncpu)"
@@ -52,7 +58,7 @@ case "${1:-}" in
         printf '%s\n' unavailable -1
         ;;
     *)
-        printf 'Usage: %s {cpu|ram|bar|lock}\n' "${0##*/}" >&2
+        printf 'Usage: %s {about|cpu|ram|bar|lock}\n' "${0##*/}" >&2
         exit 2
         ;;
 esac

@@ -9,6 +9,9 @@ Item {
     property string cpuCores: ""
     property string cpuModel: ""
     property string cpuTemp: ""
+    property string osName: ""
+    property string kernelVersion: ""
+    property string architecture: ""
     property int cpuOverallPct: 0
     property var cpuCorePcts: []
     property var topCpu: []
@@ -38,6 +41,29 @@ Item {
 
     function formatGb(value) {
         return `${Number(value || 0).toFixed(1)} GB`;
+    }
+
+    function parseAbout(output) {
+        const lines = String(output || "").split(/\r?\n/);
+        for (const line of lines) {
+            const separator = line.indexOf("\t");
+            if (separator < 0)
+                continue;
+
+            const key = line.slice(0, separator);
+            const value = line.slice(separator + 1).trim();
+            if (key === "os")
+                root.osName = value;
+            else if (key === "kernel")
+                root.kernelVersion = value;
+            else if (key === "architecture")
+                root.architecture = value;
+        }
+    }
+
+    function refreshAbout() {
+        if (platformService.systemDetailsCommandPath.length > 0 && !aboutProc.running)
+            aboutProc.running = true;
     }
 
     function parseTopRows(lines, startIndex, normalizeCpu) {
@@ -182,6 +208,23 @@ Item {
     function refreshRam() {
         if (platformService.systemDetailsCommandPath.length > 0 && !ramProc.running)
             ramProc.running = true;
+    }
+
+    Process {
+        id: aboutProc
+
+        command: [root.platformService.systemDetailsCommandPath, "about"]
+
+        stdout: StdioCollector {
+            id: aboutOut
+            waitForEnd: true
+            onStreamFinished: root.parseAbout(aboutOut.text)
+        }
+
+        onExited: (exitCode) => {
+            if (exitCode !== 0)
+                root.lastError = "Failed to load system information";
+        }
     }
 
     Process {

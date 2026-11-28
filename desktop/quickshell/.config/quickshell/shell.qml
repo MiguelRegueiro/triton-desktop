@@ -862,6 +862,9 @@ ShellRoot {
         targetScreen: root.settingsTargetScreen
         displayService: displayServiceState
         powerService: powerServiceState
+        platformService: platformServiceState
+        compositorService: compositorServiceState
+        systemDetailsService: systemDetailsServiceState
         open: root.settingsVisible
         onCloseRequested: root.closeSettings()
     }

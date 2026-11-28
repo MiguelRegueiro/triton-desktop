@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import "." as Overlays
 import "../quicksettings/pages" as Pages
 import "../quicksettings/QuickSettingsStyle.js" as QS
 import "../theme/Theme.js" as Theme
@@ -10,6 +11,9 @@ FloatingWindow {
 
     required property var displayService
     required property var powerService
+    required property var platformService
+    required property var compositorService
+    required property var systemDetailsService
     property var targetScreen: null
     property bool open: false
     property string page: "displays"
@@ -17,7 +21,7 @@ FloatingWindow {
 
     screen: targetScreen
     visible: open
-    title: "Quickshell Settings"
+    title: "Triton Settings"
     implicitWidth: 1060
     implicitHeight: 720
     minimumSize: Qt.size(900, 650)
@@ -160,6 +164,44 @@ FloatingWindow {
                         HoverHandler { id: powerNavHover; cursorShape: Qt.PointingHandCursor }
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.page = "power" }
                     }
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 44
+                        radius: 10
+                        color: root.page === "about" ? Qt.rgba(0.20, 0.40, 0.74, aboutNavHover.hovered ? 0.58 : 0.48)
+                                                      : aboutNavHover.hovered ? QS.cardBgHover : QS.cardBg
+                        border.width: 1
+                        border.color: root.page === "about" ? Qt.rgba(0.40, 0.59, 0.89, 0.46)
+                                                             : aboutNavHover.hovered ? QS.cardBorderHover : QS.cardBorder
+                        Item {
+                            anchors.centerIn: parent
+                            width: 96
+                            height: parent.height
+                            Text {
+                                id: aboutNavIcon
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: 20
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "󰋼"
+                                font.family: Theme.fontIcons
+                                font.pixelSize: 18
+                                color: Theme.textPrimary
+                            }
+                            Text {
+                                anchors.left: aboutNavIcon.right
+                                anchors.leftMargin: 8
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "About"
+                                font.family: Theme.fontUi
+                                font.pixelSize: 14
+                                font.weight: Font.Medium
+                                color: Theme.textPrimary
+                            }
+                        }
+                        HoverHandler { id: aboutNavHover; cursorShape: Qt.PointingHandCursor }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.page = "about" }
+                    }
                     Item { Layout.fillHeight: true }
                 }
             }
@@ -173,7 +215,7 @@ FloatingWindow {
                 Layout.bottomMargin: 24
                 spacing: 6
 
-                Text { text: root.page === "power" ? "Power" : "Displays"; font.family: Theme.fontUi; font.pixelSize: 25; font.weight: Font.DemiBold; color: Theme.textPrimary }
+                Text { text: root.page === "power" ? "Power" : root.page === "about" ? "About" : "Displays"; font.family: Theme.fontUi; font.pixelSize: 25; font.weight: Font.DemiBold; color: Theme.textPrimary }
                 Pages.DisplaysPage {
                     visible: root.page === "displays"
                     Layout.fillWidth: true
@@ -188,6 +230,14 @@ FloatingWindow {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     powerService: root.powerService
+                }
+                Overlays.AboutPage {
+                    visible: root.page === "about"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    platformService: root.platformService
+                    compositorService: root.compositorService
+                    systemDetailsService: root.systemDetailsService
                 }
             }
         }

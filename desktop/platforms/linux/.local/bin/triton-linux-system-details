@@ -2,6 +2,14 @@
 set -euo pipefail
 
 case "${1:-}" in
+    about)
+        if [ -r /etc/os-release ]; then
+            . /etc/os-release
+        fi
+        printf 'os\t%s\n' "${PRETTY_NAME:-Linux}"
+        printf 'kernel\t%s\n' "$(uname -r)"
+        printf 'architecture\t%s\n' "$(uname -m)"
+        ;;
     cpu)
         printf 'model\t'
         awk -F': ' '/model name/{print $2; exit}' /proc/cpuinfo
@@ -44,7 +52,7 @@ case "${1:-}" in
         printf '%s\n' -1
         ;;
     *)
-        printf 'Usage: %s {cpu|ram|bar|lock}\n' "${0##*/}" >&2
+        printf 'Usage: %s {about|cpu|ram|bar|lock}\n' "${0##*/}" >&2
         exit 2
         ;;
 esac
