@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Io
 
 // qmllint disable missing-property
 Item {
@@ -14,13 +15,33 @@ Item {
             backend.item["setMode"](nextMode);
     }
 
+    // Activating the optional Linux daemon can take a D-Bus timeout. Let a
+    // child process wait before constructing Quickshell's PowerProfiles object.
+    property bool linuxServiceReady: false
+
+    Process {
+        id: probe
+        command: ["busctl", "--system", "get-property", "org.freedesktop.UPower.PowerProfiles",
+            "/org/freedesktop/UPower/PowerProfiles", "org.freedesktop.UPower.PowerProfiles", "ActiveProfile"]
+        running: root.platformService.isLinux && root.platformService.hasPowerProfilesAdapter
+        onExited: (code) => {
+            root.linuxServiceReady = code === 0;
+            if (code !== 0)
+                retry.start();
+        }
+    }
+
+    Timer {
+        id: retry
+        interval: 60000
+        onTriggered: probe.running = true
+    }
+
     Loader {
         id: backend
 
-        // PowerProfiles can wait for a system D-Bus activation during startup.
-        // Keep that optional lookup from delaying the shell's first render.
         asynchronous: true
-        active: root.platformService.hasPowerProfilesAdapter
+        active: root.platformService.hasPowerProfilesAdapter && (!root.platformService.isLinux || root.linuxServiceReady)
         source: !active ? "" : root.platformService.isLinux
             ? Qt.resolvedUrl("backends/power-profile/linux/PowerProfileBackend.qml")
             : Qt.resolvedUrl("backends/power-profile/freebsd/PowerProfileBackend.qml")
