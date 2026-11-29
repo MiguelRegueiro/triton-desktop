@@ -48,7 +48,23 @@ Item {
     }
 
     function workspaceOccupied(workspace) {
-        return !!workspace && !!workspace.toplevels && workspace.toplevels.values.length > 0;
+        if (!workspace)
+            return false;
+
+        const workspaceId = Number(workspace.id);
+        const monitorName = workspace.monitor ? workspace.monitor.name : "";
+        const toplevels = Hyprland.toplevels.values;
+
+        for (let index = 0; index < toplevels.length; index++) {
+            const owner = toplevels[index].workspace;
+            if (!owner || Number(owner.id) !== workspaceId)
+                continue;
+            if (monitorName && owner.monitor && owner.monitor.name !== monitorName)
+                continue;
+            return true;
+        }
+
+        return false;
     }
 
     function workspaceHasFullscreen(workspace) {

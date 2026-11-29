@@ -63,6 +63,7 @@ Rectangle {
         }
 
         Row {
+            visible: root.audioService.volumeAvailable
             spacing: 3
             anchors.verticalCenter: parent.verticalCenter
 

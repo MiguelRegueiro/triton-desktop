@@ -9,8 +9,8 @@ Row {
     property int barHeight: 34
     property bool cpuMenuOpen: false
     property bool ramMenuOpen: false
-    property int cpuPct: 0
-    property real ramUsedGb: 0
+    property int cpuPct: -1
+    property real ramUsedGb: -1
     property alias cpuTriggerItem: cpuTrigger
     property alias ramTriggerItem: ramTrigger
     // ── CPU polling ────────────────────────────────────────────
@@ -40,6 +40,13 @@ Row {
         }
 
         return false;
+    }
+
+    Component.onCompleted: {
+        if (root.platformService.systemDetailsCommandPath.length > 0) {
+            cpuProc.running = true;
+            ramProc.running = true;
+        }
     }
 
     Timer {
@@ -139,7 +146,7 @@ Row {
             }
 
             Text {
-                text: root.cpuPct + "%"
+                text: root.cpuPct >= 0 ? root.cpuPct + "%" : "…"
                 font.family: Theme.fontUi
                 font.pixelSize: 13 + Theme.fontSizeDelta
                 font.weight: Font.DemiBold
@@ -195,7 +202,7 @@ Row {
             }
 
             Text {
-                text: root.ramUsedGb.toFixed(1) + "GB"
+                text: root.ramUsedGb >= 0 ? root.ramUsedGb.toFixed(1) + "GB" : "…"
                 font.family: Theme.fontUi
                 font.pixelSize: 13 + Theme.fontSizeDelta
                 font.weight: Font.DemiBold

@@ -16,7 +16,7 @@ Item {
     property string pendingSinkName: ""
     property var pendingSinkInputIds: []
     property int pipewireVolume: sinkAudio ? Math.min(100, Math.round(sinkAudio.volume * 100)) : -1
-    property int polledVolume: 0
+    property int polledVolume: -1
     property bool polledMuted: false
     property int optimisticVolumePercent: -1
     property bool optimisticMuted: false
@@ -29,7 +29,8 @@ Item {
     readonly property string currentSinkName: sinkDisplayName(currentSink)
     readonly property string currentSinkIcon: sinkIconText(currentSink)
     readonly property string currentSinkOsdLabel: sinkOsdLabel(currentSink)
-    readonly property int actualVolumePercent: pipewireVolume >= 0 ? pipewireVolume : polledVolume
+    readonly property bool volumeAvailable: pipewireVolume >= 0 || polledVolume >= 0
+    readonly property int actualVolumePercent: pipewireVolume >= 0 ? pipewireVolume : Math.max(0, polledVolume)
     readonly property bool actualMuted: sinkAudio ? sinkAudio.muted : polledMuted
     readonly property int volumePercent: optimisticStateActive ? optimisticVolumePercent : actualVolumePercent
     readonly property bool muted: optimisticStateActive ? optimisticMuted : actualMuted
