@@ -12,8 +12,8 @@ desktop/quickshell/.config/quickshell/notification-times.ini
 
 # Triton TTS machine-local environment and Python bytecode
 features/speech/tts/.venv/
-features/speech/tts/.kokoro/
-features/speech/tts/.kokoro-model/
+features/speech/tts/.kokoro
+features/speech/tts/.kokoro-model
 features/speech/tts/__pycache__/
 
 # Python bytecode caches

@@ -4,11 +4,23 @@ set -eu
 repo_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 action=${1:-install}
 config_only=no
+legacy_checkout=
 
 case "$action" in
     install|update) ;;
     --config-only)
         [ "$#" -eq 1 ] || { echo "Usage: ./install.sh [--config-only]" >&2; exit 2; }
+        action=install
+        config_only=yes
+        ;;
+    --migrate-from)
+        [ "$#" -eq 2 ] || { echo "Usage: ./install.sh --migrate-from OLD_CHECKOUT" >&2; exit 2; }
+        legacy_checkout=$(realpath "$2") || exit 2
+        if [ "$legacy_checkout" = "$repo_dir" ] || [ ! -e "$legacy_checkout/.git" ] ||
+            [ ! -f "$legacy_checkout/hypr/.config/hypr/hyprland.lua" ]; then
+            echo "Expected a separate legacy Regueiro Hyprland checkout." >&2
+            exit 2
+        fi
         action=install
         config_only=yes
         ;;
@@ -24,7 +36,7 @@ case "$action" in
         shift
         exec "$repo_dir/installer/packages/install.sh" "$@"
         ;;
-    *) echo "Usage: ./install.sh [install|update|setup|uninstall|packages]" >&2; exit 2 ;;
+    *) echo "Usage: ./install.sh [install|update|setup|uninstall|packages|--migrate-from OLD_CHECKOUT]" >&2; exit 2 ;;
 esac
 
 if [ "$(id -u)" -eq 0 ]; then
@@ -69,9 +81,27 @@ else
 fi
 
 is_legacy_link() {
-    case "$1" in
-        *regueiro-hyprland/*|*triton-desktop/platforms/linux/*|*triton-desktop/platforms/freebsd/*)
+    case "/$1" in
+        */regueiro-hyprland/*|*/triton-desktop/platforms/linux/*|*/triton-desktop/platforms/freebsd/*)
             return 0
+            ;;
+        *) return 1 ;;
+    esac
+}
+
+is_migratable_link() {
+    [ -L "$1" ] || return 1
+    if [ ! -e "$1" ]; then
+        is_legacy_link "$(readlink "$1")"
+        return
+    fi
+    [ -n "$legacy_checkout" ] && [ -f "$1" ] || return 1
+    resolved_link=$(realpath "$1") || return 1
+    # A legacy Stow package has one top-level directory per package.
+    case "$resolved_link" in
+        "$legacy_checkout"/*)
+            legacy_relative=${resolved_link#"$legacy_checkout"/}
+            [ "${legacy_relative#*/}" = "${1#"$HOME"/}" ]
             ;;
         *) return 1 ;;
     esac
@@ -137,8 +167,7 @@ preflight_package() {
             if [ -e "$target" ] && [ "$(realpath "$target")" = "$(realpath "$source")" ]; then
                 continue
             fi
-            link=$(readlink "$target")
-            if [ ! -e "$target" ] && is_legacy_link "$link"; then
+            if is_migratable_link "$target"; then
                 continue
             fi
             printf 'Install conflict: %s is an existing symlink to another target.\n' "$target" >&2
@@ -211,33 +240,56 @@ stow_check_package() {
     package=$2
     package_root=$repo_dir/$package_dir/$package
     [ -d "$package_root" ] || return 0
+    # Stow sees legacy links as conflicts even though deployment replaces
+    # recognized legacy links. Exclude only those paths from this simulation;
+    # preflight_package has already checked every destination.
+    set --
+    legacy_ignores=$(find "$package_root" -type f | while IFS= read -r source; do
+        relative=${source#"$package_root"/}
+        is_local_override "$relative" && continue
+        target=$HOME/$relative
+        while [ "$target" != "$HOME" ] && [ "$target" != / ]; do
+            if is_migratable_link "$target"; then
+                relative=${target#"$HOME"/}
+                printf '%s\n' "$relative" | sed 's/[][\.^$*+?{}|()]/\\&/g; s@^@^@; s@$@$@'
+            fi
+            target=$(dirname "$target")
+        done
+    done | sort -u)
+    if [ -n "$legacy_ignores" ]; then
+        old_ifs=$IFS
+        IFS='
+'
+        for pattern in $legacy_ignores; do set -- "$@" "--ignore=$pattern"; done
+        IFS=$old_ifs
+    fi
     case "$package_dir/$package" in
         compositors/hyprland/hypr)
-            stow --simulate --no-folding --ignore='^\.local/share/applications/elio\.desktop$' \
+            stow "$@" --simulate --no-folding --ignore='^\.local/share/applications/elio\.desktop$' \
                 --dir="$repo_dir/$package_dir" --target="$HOME" "$package" >/dev/null 2>&1 || {
                     echo "Stow preflight failed for $package_dir/$package." >&2; return 1;
                 }
             ;;
         desktop/quickshell)
-            stow --simulate --no-folding --ignore='notification-times\.ini$' \
+            stow "$@" --simulate --no-folding --ignore='notification-times\.ini$' \
                 --dir="$repo_dir/$package_dir" --target="$HOME" "$package" >/dev/null 2>&1 || {
                     echo "Stow preflight failed for $package_dir/$package." >&2; return 1;
                 }
             ;;
         configs/fcitx5)
-            stow --simulate --no-folding --ignore='cached_layouts$' \
+            stow "$@" --simulate --no-folding --ignore='cached_layouts$' \
                 --dir="$repo_dir/$package_dir" --target="$HOME" "$package" >/dev/null 2>&1 || {
                     echo "Stow preflight failed for $package_dir/$package." >&2; return 1;
                 }
             ;;
         configs/flatpak)
-            stow --simulate --no-folding --ignore='^\.local/share/flatpak/overrides/app\.zen_browser\.zen$' \
+            stow "$@" --simulate --no-folding --ignore='^\.local/share/flatpak/overrides/app\.zen_browser\.zen$' \
                 --dir="$repo_dir/$package_dir" --target="$HOME" "$package" >/dev/null 2>&1 || {
                     echo "Stow preflight failed for $package_dir/$package." >&2; return 1;
                 }
             ;;
         *)
-            stow --simulate --no-folding --dir="$repo_dir/$package_dir" --target="$HOME" "$package" >/dev/null 2>&1 || {
+            stow "$@" --simulate --no-folding --dir="$repo_dir/$package_dir" --target="$HOME" "$package" >/dev/null 2>&1 || {
                 echo "Stow preflight failed for $package_dir/$package." >&2; return 1;
             }
             ;;
@@ -285,6 +337,7 @@ cleanup_hardware_tmp() {
 attempted_packages=
 previous_packages=
 deployment_active=no
+legacy_backup=
 
 stow_apply_package() {
     package_dir=$1
@@ -346,6 +399,37 @@ package_was_stowed() {
     return "$result"
 }
 
+save_legacy_link() {
+    backup_link=$legacy_backup/${1#"$HOME"/}
+    mkdir -p "$(dirname "$backup_link")" &&
+        ln -s -- "$(readlink "$1")" "$backup_link" &&
+        rm -- "$1"
+}
+
+restore_legacy_links() {
+    find "$legacy_backup" -type l | (
+        restore_status=0
+        while IFS= read -r saved; do
+            destination=$HOME/${saved#"$legacy_backup"/}
+            original=$(readlink "$saved") || { restore_status=1; continue; }
+            if [ -L "$destination" ] && [ "$(readlink "$destination")" = "$original" ]; then
+                continue
+            fi
+            # Stow can leave the empty directory that replaced a folded link.
+            if [ -d "$destination" ] && [ ! -L "$destination" ]; then
+                rmdir -- "$destination" 2>/dev/null || true
+            fi
+            if [ -e "$destination" ] || [ -L "$destination" ] ||
+                ! mkdir -p "$(dirname "$destination")" ||
+                ! ln -s -- "$original" "$destination"; then
+                printf 'Rollback could not restore %s\n' "$destination" >&2
+                restore_status=1
+            fi
+        done
+        exit "$restore_status"
+    )
+}
+
 rollback_deployment() {
     result=$?
     trap - EXIT HUP INT TERM
@@ -396,6 +480,13 @@ rollback_deployment() {
             fi
         done
     fi
+    if [ -n "$legacy_backup" ]; then
+        if [ "$result" -eq 0 ] || restore_legacy_links; then
+            rm -rf "$legacy_backup"
+        else
+            printf 'Legacy link backups retained in %s\n' "$legacy_backup" >&2
+        fi
+    fi
     cleanup_hardware_tmp
     exit "$result"
 }
@@ -429,24 +520,20 @@ stow_packages() {
             if package_was_stowed "$package_dir" "$package"; then
                 case " $previous_packages " in *" $package_spec "*) ;; *) previous_packages="$previous_packages $package_spec" ;; esac
             fi
-            # Remove only broken Stow links that still point at this checkout's
-            # former top-level package paths. Leave real files and unrelated
-            # symlinks untouched for GNU Stow to report as conflicts.
+            # Save migration links before replacing them so rollback can restore them.
             find "$package_root" -type f | while IFS= read -r source; do
                 relative=${source#"$package_root"/}
+                is_local_override "$relative" && continue
                 target=$HOME/$relative
                 parent=$(dirname "$target")
                 while [ "$parent" != "$HOME" ] && [ "$parent" != / ]; do
                     if [ -L "$parent" ] && [ ! -e "$parent" ]; then
                         link=$(readlink "$parent")
-                        if is_legacy_link "$link"; then rm "$parent"; fi
+                        if is_legacy_link "$link"; then save_legacy_link "$parent" || exit 1; fi
                     fi
                     parent=$(dirname "$parent")
                 done
-                if [ -L "$target" ] && [ ! -e "$target" ]; then
-                    link=$(readlink "$target")
-                    if is_legacy_link "$link"; then rm "$target"; fi
-                fi
+                if is_migratable_link "$target"; then save_legacy_link "$target" || exit 1; fi
             done
             # Keep machine-local application overrides that already exist as
             # regular files. They are intentionally not replaced by Stow.
@@ -480,6 +567,7 @@ remove_deselected_optional_configs() {
 
 # The public installer applies the current Hyprland desktop profile. OS package
 # installation is a separate, explicit operation in installer/packages/.
+legacy_backup=$(mktemp -d "${TMPDIR:-/tmp}/triton-legacy-links.XXXXXX")
 remove_deselected_optional_configs
 stow_packages compositors/hyprland hypr hypridle
 stow_packages desktop quickshell
@@ -504,7 +592,9 @@ for managed_root in "$HOME/.config" "$HOME/.local/bin" "$HOME/.local/share"; do
         -o -lname '*triton-desktop/platforms/linux/*' \
         -o -lname '*triton-desktop/platforms/freebsd/*' \) -print |
         while IFS= read -r stale_link; do
-            [ -e "$stale_link" ] || rm "$stale_link"
+            is_local_override "${stale_link#"$HOME"/}" && continue
+            [ ! -e "$stale_link" ] && is_legacy_link "$(readlink "$stale_link")" || continue
+            save_legacy_link "$stale_link" || exit 1
         done
 done
 

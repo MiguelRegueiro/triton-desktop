@@ -254,6 +254,13 @@ cd ~/triton-desktop
 
 The root `install.sh` is the public installer. On a fresh interactive install, `./install.sh` checks for configuration conflicts, opens the package-group selector, installs the selected supported runtime profile, and deploys matching configurations. On an existing installation, rerunning it reapplies the saved selection. `./install.sh setup` opens the selector again so you can change that selection. Non-interactive invocations stay configuration-only. `./install.sh --config-only` explicitly deploys configuration through GNU Stow without installing packages; use it for development and automation. Optional configurations that are no longer selected are removed only when their links still point into this checkout. Personal files and local overrides are preserved. `./install.sh packages` installs only bootstrap packages unless a profile is requested. Explicit package installs record newly installed requested packages under `~/.local/state/triton-desktop/packages/`; dependencies and packages already present are not recorded. After pulling file additions or moves, rerun `./install.sh`; machine-local overrides remain outside the checkout.
 
+When moving from a separate legacy Regueiro Hyprland checkout, run
+`./install.sh --migrate-from ~/regueiro-hyprland` from the new checkout.
+This is a configuration-only install that replaces matching legacy file links
+and restores them if deployment fails. Back up and unstow any still-valid
+legacy links to entire directories before migrating. Run the migration outside
+the active Hyprland session so its config watcher does not see links mid-switch.
+
 Run `./install.sh uninstall` to remove Triton Desktop's Stow-managed configuration links. It preserves local override files and leaves OS packages installed. On FreeBSD, the generated hardware bridge is removed only when it still matches the checksum recorded by Triton; a missing or modified ownership record leaves the file in place. Add `--packages` to review packages recorded as newly installed by Triton; each package manager gets a separate confirmation prompt. Only explicitly requested packages are recorded—automatic dependencies and packages already present are excluded.
 
 ## Formatting

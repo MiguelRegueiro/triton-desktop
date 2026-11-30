@@ -37,6 +37,37 @@ if [ -e "$tmp_dir/home/.config/hypr/scripts/displayctl" ] || \
     exit 1
 fi
 
+# Combine a live legacy file link with a dangling folded link. The later
+# failure must restore both links with their original targets.
+migration_home=$tmp_dir/migration-home
+old_checkout=$tmp_dir/old-checkout
+mkdir -p "$old_checkout/.git" "$old_checkout/hypr/.config/hypr" \
+    "$migration_home/.config/hypr"
+touch "$old_checkout/hypr/.config/hypr/hyprland.lua"
+live_link=$migration_home/.config/hypr/hyprland.lua
+live_target=$old_checkout/hypr/.config/hypr/hyprland.lua
+folded_link=$migration_home/.config/hypr/conf
+folded_target=../../../regueiro-hyprland/hypr/.config/hypr/conf
+ln -s "$live_target" "$live_link"
+ln -s "$folded_target" "$folded_link"
+if HOME="$migration_home" XDG_DATA_HOME= PATH="$tmp_dir/bin:$PATH" \
+    TRITON_REAL_STOW="$real_stow" FAIL_STOW_PACKAGE=hypridle \
+    "$repo_dir/install.sh" --migrate-from "$old_checkout" >"$tmp_dir/migrate.log" 2>&1; then
+    echo "Migration did not surface the injected Stow failure." >&2
+    exit 1
+fi
+if ! grep -q 'injected deployment failure at hypridle' "$tmp_dir/migrate.log" ||
+    [ "$(readlink "$live_link")" != "$live_target" ] ||
+    [ "$(readlink "$folded_link")" != "$folded_target" ]; then
+    cat "$tmp_dir/migrate.log" >&2
+    echo "Migration did not reach deployment or failed to restore a legacy link." >&2
+    exit 1
+fi
+HOME="$migration_home" XDG_DATA_HOME= \
+    "$repo_dir/install.sh" --migrate-from "$old_checkout"
+[ "$(realpath "$live_link")" = "$repo_dir/compositors/hyprland/hypr/.config/hypr/hyprland.lua" ]
+[ -f "$folded_link/appearance.lua" ]
+
 # Start from a working installation; a later failed deployment must restore
 # its already-active Hyprland links instead of deleting them.
 HOME="$tmp_dir/home" XDG_DATA_HOME= "$repo_dir/install.sh" --config-only >/dev/null 2>&1
