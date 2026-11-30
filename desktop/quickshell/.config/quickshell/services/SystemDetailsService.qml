@@ -8,6 +8,7 @@ Item {
 
     property string cpuCores: ""
     property string cpuModel: ""
+    property string aboutCpuModel: ""
     property string cpuTemp: ""
     property string osName: ""
     property string kernelVersion: ""
@@ -47,6 +48,7 @@ Item {
     function parseAbout(output) {
         const lines = String(output || "").split(/\r?\n/);
         root.gpuModels = [];
+        root.aboutCpuModel = "";
         for (const line of lines) {
             const separator = line.indexOf("\t");
             if (separator < 0)
@@ -60,6 +62,8 @@ Item {
                 root.kernelVersion = value;
             else if (key === "architecture")
                 root.architecture = value;
+            else if (key === "processor")
+                root.aboutCpuModel = value;
             else if (key === "gpu")
                 root.gpuModels = root.gpuModels.concat([value]);
         }

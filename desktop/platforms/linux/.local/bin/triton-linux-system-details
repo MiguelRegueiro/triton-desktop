@@ -11,16 +11,25 @@ case "${1:-}" in
         printf 'architecture\t%s\n' "$(uname -m)"
         gpus=""
         if command -v lspci >/dev/null 2>&1; then
-            gpus=$(lspci -mm 2>/dev/null | awk -F '"' '
+            gpus=$(LC_ALL=C lspci -mm 2>/dev/null | awk -F '"' '
                 $2 ~ /VGA compatible controller|3D controller|Display controller/ {
                     printf "gpu\t%s %s\n", $4, $6
                 }
-            ')
+            ') || gpus=""
         fi
         if [ -z "$gpus" ] && command -v nvidia-smi >/dev/null 2>&1; then
-            gpus=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | awk 'NF { printf "gpu\t%s\n", $0 }')
+            gpus=$(nvidia-smi --query-gpu=name --format=csv,noheader 2>/dev/null | awk 'NF { printf "gpu\t%s\n", $0 }') || gpus=""
         fi
-        [ -z "$gpus" ] || printf '%s\n' "$gpus"
+        hardware=$("$HOME/.local/bin/triton-hardware-summary" 2>/dev/null) || hardware=""
+        # Keep the native list if Fastfetch reports fewer adapters.
+        printf '%s\n' "$hardware" | awk -F '\t' '$1 == "processor"'
+        fastfetch_count=$(printf '%s\n' "$hardware" | awk -F '\t' '$1 == "gpu" { n++ } END { print n+0 }')
+        native_count=$(printf '%s\n' "$gpus" | awk -F '\t' '$1 == "gpu" { n++ } END { print n+0 }')
+        if [ "$fastfetch_count" -ge "$native_count" ]; then
+            printf '%s\n' "$hardware" | awk -F '\t' '$1 == "gpu"'
+        else
+            printf '%s\n' "$gpus"
+        fi
         ;;
     cpu)
         printf 'model\t'

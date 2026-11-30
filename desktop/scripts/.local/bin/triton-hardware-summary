@@ -1,0 +1,29 @@
+#!/bin/sh
+# Fastfetch is optional; the caller falls back to native hardware detection.
+command -v fastfetch >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || exit 1
+hardware=$(fastfetch --config none --format json --structure CPU:GPU --logo none 2>/dev/null) || exit 1
+printf '%s\n' "$hardware" | jq -r '
+    def clean:
+        if type == "string" then gsub("[\\t\\r\\n]"; " ") | gsub("^ +| +$"; "")
+        else "" end;
+    def ghz:
+        if type == "number" and . > 0 then ((. / 10 | round) / 100 | tostring) + " GHz"
+        else "" end;
+    def processor:
+        (.cpu | clean) as $name | select($name != "") |
+        (.frequency | if type == "object" then .max | ghz else "" end) as $speed |
+        "processor\t" + $name + (if $speed != "" then " (up to " + $speed + ")" else "" end);
+    def graphics:
+        (.name | clean) as $name | select($name != "") |
+        (.vendor | clean) as $vendor |
+        (.type | clean) as $kind |
+        "gpu\t" +
+        (if $vendor != "" and ($name | ascii_downcase | startswith($vendor | ascii_downcase) | not)
+         then $vendor + " " else "" end) +
+        $name +
+        (if $kind != "" and $kind != "Unknown" then " (" + $kind + ")" else "" end);
+    arrays[] | objects |
+    if .type == "CPU" then .result | objects | processor
+    elif .type == "GPU" then .result | arrays[] | objects | graphics
+    else empty end
+'

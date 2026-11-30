@@ -280,7 +280,7 @@ Item {
                         Repeater {
                             id: hardwareRows
                             model: [
-                                { label: "Processor", value: root.systemDetailsService.cpuModel || "Loading…" }
+                                { label: "Processor", value: root.systemDetailsService.aboutCpuModel || root.systemDetailsService.cpuModel || "Loading…" }
                             ].concat(root.systemDetailsService.gpuModels.map((gpu, index) => ({
                                 label: root.systemDetailsService.gpuModels.length > 1 ? `Graphics ${index + 1}` : "Graphics",
                                 value: gpu
