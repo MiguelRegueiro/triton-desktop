@@ -25,6 +25,8 @@ if [[ -z "$uwsm_units" ]]; then
     done
     [[ "$compositor_pid" =~ ^[0-9]+$ ]] || exit 1
     "$service_manager" run-user --collect --unit="regueiro-hyprland-session-${compositor_pid}" \
+        --property=BindsTo=graphical-session.target \
+        --property=After=graphical-session.target \
         "$HOME/.local/bin/triton-linux-session-cleanup" "$compositor_pid"
 fi
 

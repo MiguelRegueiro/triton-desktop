@@ -55,3 +55,38 @@ if [ "$(cat "$tmp_dir/stopped")" != "$expected" ]; then
 fi
 
 echo "Linux session cleanup check passed."
+
+# The portal service needs graphical-session.target on Fedora. Plain Hyprland
+# must pull it in through the monitor; UWSM already manages it.
+cat >"$tmp_dir/home/.local/bin/triton-linux-service" <<'MOCK'
+#!/bin/sh
+printf '%s\n' "$*" >>"$SERVICE_CALL_LOG"
+case "$1:$2" in
+    user:list-units) [ "$UWSM_ACTIVE" = no ] || printf '%s\n' 'wayland-wm@hyprland.service' ;;
+esac
+MOCK
+cat >"$tmp_dir/bin-hyprctl" <<'MOCK'
+#!/bin/sh
+printf '[{"instance":"test-session","pid":%s}]\n' "$TEST_COMPOSITOR_PID"
+MOCK
+mkdir "$tmp_dir/bin"
+mv "$tmp_dir/bin-hyprctl" "$tmp_dir/bin/hyprctl"
+chmod +x "$tmp_dir/bin/hyprctl"
+portal_start=$repo_dir/compositors/hyprland/hypr/.config/hypr/scripts/start-portals.sh
+for managed in no yes; do
+    log=$tmp_dir/portals-$managed
+    HOME="$tmp_dir/home" PATH="$tmp_dir/bin:$PATH" XDG_CURRENT_DESKTOP=Hyprland \
+        HYPRLAND_INSTANCE_SIGNATURE=test-session SERVICE_CALL_LOG="$log" \
+        UWSM_ACTIVE="$managed" TEST_COMPOSITOR_PID=$$ "$portal_start"
+    grep -Fxq 'user start xdg-desktop-portal.service' "$log"
+    if [ "$managed" = no ]; then
+        grep -Fq -- '--property=BindsTo=graphical-session.target --property=After=graphical-session.target' "$log"
+        awk '/^run-user/ { monitor=NR } /^user start xdg-desktop-portal.service$/ { exit !(monitor && monitor < NR) }' "$log"
+    else
+        if grep -q '^run-user' "$log"; then
+            echo "UWSM session unexpectedly started a separate monitor." >&2
+            exit 1
+        fi
+    fi
+done
+echo "Linux portal startup checks passed."
