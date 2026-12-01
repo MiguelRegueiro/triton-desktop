@@ -45,7 +45,8 @@ Row {
                 source: trayItem.modelData.icon
                 smooth: true
                 mipmap: true
-                opacity: trayItem.modelData.status === Status.NeedsAttention ? 1 : 0.85
+                opacity: (trayItem.itemId === "triton-connect"
+                    || trayItem.modelData.status === Status.NeedsAttention) ? 1 : 0.85
             }
 
             QsMenuAnchor {
