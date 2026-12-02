@@ -263,6 +263,7 @@ fi
 "$repo_dir/tests/test-platform-detection.sh"
 "$repo_dir/tests/test-mimeclip-resolver.sh"
 "$repo_dir/tests/test-mimeclip-supervisor.sh"
+bash "$repo_dir/tests/test-screenshot-clipboard.sh"
 "$repo_dir/tests/test-feature-installer.sh"
 "$repo_dir/tests/test-freebsd-privileged.sh"
 "$repo_dir/tests/test-freebsd-wifi-profiles.sh"

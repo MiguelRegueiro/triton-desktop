@@ -21,7 +21,7 @@ mkdir -p "$tmp_dir/home"
 HOME=$tmp_dir/home CARGO_CALL_LOG=$tmp_dir/cargo.log PATH="$tmp_dir/bin:/usr/bin:/bin" \
     "$repo_dir/installer/features/install-mimeclip.sh" >/dev/null
 
-expected='install --git https://github.com/MiguelRegueiro/mimeclip --rev 7f64fc05332abfc52ffee0b2dca79e27da5711c2 --locked --bins'
+expected='install --git https://github.com/MiguelRegueiro/mimeclip --rev 12bfc508aa2795e1cb7444e01ab8df0407887f80 --locked --bins'
 if ! grep -Fx "$expected" "$tmp_dir/cargo.log" >/dev/null; then
     echo "MimeClip installer did not use its pinned, locked source revision." >&2
     cat "$tmp_dir/cargo.log" >&2

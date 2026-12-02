@@ -479,7 +479,8 @@ FocusScope {
                         Text {
                             id: countLabel
 
-                            text: root.visibleEntryCountText()
+                            text: root.filteredEntries.length > 0 && root.clipboardService.lastError.length > 0
+                                ? root.clipboardService.lastError : root.visibleEntryCountText()
                             color: root.textSecondary
                             font.family: Theme.fontUi
                             font.pixelSize: 12
@@ -593,7 +594,8 @@ FocusScope {
                             anchors.fill: parent
 
                             Column {
-                                visible: root.clipboardService.loading && root.filteredEntries.length === 0 && !root.hasOpenedOnce
+                                visible: root.clipboardService.loading && root.filteredEntries.length === 0
+                                    && !root.hasOpenedOnce && root.clipboardService.lastError.length === 0
                                 spacing: 10
 
                                 anchors.centerIn: parent
@@ -616,7 +618,8 @@ FocusScope {
                             }
 
                             Column {
-                                visible: root.filteredEntries.length === 0 && (!root.clipboardService.loading || root.hasOpenedOnce)
+                                visible: root.filteredEntries.length === 0 && (!root.clipboardService.loading
+                                    || root.hasOpenedOnce || root.clipboardService.lastError.length > 0)
                                 opacity: visible ? 1 : 0
                                 spacing: 10
 
@@ -632,7 +635,8 @@ FocusScope {
 
                                 Text {
                                     anchors.horizontalCenter: parent.horizontalCenter
-                                    text: root.searchQuery.length === 0 ? "Clipboard is empty" : "No matches for this search"
+                                    text: root.clipboardService.lastError.length > 0 ? root.clipboardService.lastError
+                                        : (root.searchQuery.length === 0 ? "Clipboard is empty" : "No matches for this search")
                                     font.family: Theme.fontUi
                                     font.pixelSize: 13
                                     color: root.textSecondary

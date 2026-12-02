@@ -5,7 +5,6 @@ Item {
     id: root
 
     property var entries: []
-    property string lastListOutput: ""
     property bool loading: listProc.running
     property bool mutating: copyProc.running || deleteProc.running || wipeProc.running
     property string lastError: ""
@@ -137,25 +136,18 @@ Item {
         return timeText.length > 0 ? `${baseText} · ${timeText}` : baseText;
     }
 
-    function rebuildEntries() {
-        root.entries = root.parseEntries(root.lastListOutput);
-    }
-
     function parseEntries(output) {
-        if (output.trim().length === 0)
-            return [];
-
         let parsed;
         try {
             parsed = JSON.parse(output);
         } catch (error) {
             root.lastError = "Failed to parse clipboard history";
-            return [];
+            return null;
         }
 
         if (!Array.isArray(parsed)) {
             root.lastError = "Clipboard history returned an unexpected format";
-            return [];
+            return null;
         }
 
         return parsed.map((entry) => {
@@ -185,7 +177,6 @@ Item {
     }
 
     function refresh() {
-        lastError = "";
         if (!listProc.running)
             listProc.running = true;
     }
@@ -216,18 +207,23 @@ Item {
     Process {
         id: listProc
 
-        command: root.mimeclipCommand(["list", "--json", "--limit", "200"])
+        command: ["timeout", "-k", "1s", "3s"].concat(root.mimeclipCommand(["list", "--json", "--limit", "200"]))
         stdout: StdioCollector {
             id: listOut
             waitForEnd: true
-            onStreamFinished: {
-                root.lastListOutput = listOut.text;
-                root.rebuildEntries();
-            }
         }
         onExited: (exitCode) => {
-            if (exitCode !== 0)
-                root.lastError = "Failed to load clipboard history";
+            if (exitCode !== 0) {
+                root.lastError = "Clipboard history unavailable";
+                return;
+            }
+            Qt.callLater(function() {
+                const entries = root.parseEntries(listOut.text);
+                if (entries !== null) {
+                    root.entries = entries;
+                    root.lastError = "";
+                }
+            });
         }
     }
 

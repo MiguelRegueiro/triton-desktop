@@ -31,21 +31,17 @@ if [[ "$launch_delay" != "0" ]]; then
 fi
 
 copy_image() {
-    local mimeclip_bin="$HOME/.cargo/bin/mimeclip"
+    local mimeclip="$HOME/.local/bin/triton-mimeclip"
+    local output
 
-    if [[ ! -x "$mimeclip_bin" ]]; then
-        if [[ -x /usr/local/bin/mimeclip ]]; then
-            mimeclip_bin=/usr/local/bin/mimeclip
-        else
-            mimeclip_bin="$(command -v mimeclip 2>/dev/null || true)"
-        fi
+    if output="$(timeout -k 1s 2s "$mimeclip" client screenshot "$1" 2>&1)"; then
+        return
     fi
 
-    if [[ -z "$mimeclip_bin" || ! -x "$mimeclip_bin" ]]; then
-        fail "mimeclip is not installed"
+    log "MimeClip copy failed, trying wl-copy: ${output:-no response}"
+    if ! wl-copy --type image/png <"$1"; then
+        fail "Saved to $1, but could not copy the image"
     fi
-
-    "$mimeclip_bin" screenshot "$1"
 }
 
 notify_saved() {
