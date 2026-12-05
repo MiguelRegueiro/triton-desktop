@@ -117,6 +117,39 @@ apply_monitor() {
     hyprctl eval "$(monitor_expression "$@")" >/dev/null
 }
 
+valid_layout() {
+    jq -en --argjson monitors "$1" --argjson positions "$2" --argjson profile "$3" '
+        def adjacent($a; $b):
+            ((($a.x + $a.w - $b.x | fabs) <= 1 or ($b.x + $b.w - $a.x | fabs) <= 1)
+             and $a.y < $b.y + $b.h - 1 and $b.y < $a.y + $a.h - 1)
+            or ((($a.y + $a.h - $b.y | fabs) <= 1 or ($b.y + $b.h - $a.y | fabs) <= 1)
+             and $a.x < $b.x + $b.w - 1 and $b.x < $a.x + $a.w - 1);
+        def overlaps($a; $b):
+            $a.x < $b.x + $b.w - 1 and $b.x < $a.x + $a.w - 1 and
+            $a.y < $b.y + $b.h - 1 and $b.y < $a.y + $a.h - 1;
+        ($monitors | map(. as $m | ($positions[$m.name] // "") as $p |
+            select($p | test("^[0-9]+x[0-9]+$")) |
+            ($p | split("x") | map(tonumber)) as $xy |
+            ($profile.outputModes[$m.name] // "" |
+                capture("^(?<w>[0-9]+)x(?<h>[0-9]+)@")? // {w: $m.width, h: $m.height}) as $size |
+            (($profile.transforms[$m.name] // $m.transform // 0) % 2 == 1) as $rotated |
+            (if $rotated then [$size.h, $size.w] else [$size.w, $size.h] end | map(tonumber)) as $dimensions |
+            ($profile.scales[$m.name] // $m.scale // 1) as $scale |
+            {name: $m.name, x: $xy[0], y: $xy[1],
+             w: ($dimensions[0] / (if $scale > 0 then $scale else 1 end)),
+             h: ($dimensions[1] / (if $scale > 0 then $scale else 1 end))})) as $rects |
+        ($rects | length) == ($monitors | length) and
+        (all(range(0; $rects | length); . as $i |
+            all(range($i + 1; $rects | length); . as $j |
+                overlaps($rects[$i]; $rects[$j]) | not))) and
+        (reduce range(0; $rects | length) as $pass ([0];
+            . as $seen | reduce range(0; $rects | length) as $i (.;
+                if ($seen | any(. == $i)) or
+                   ($seen | any(. as $j | adjacent($rects[$i]; $rects[$j])))
+                then . + [$i] | unique else . end)) | length) == ($rects | length)
+    ' >/dev/null
+}
+
 apply_extend_layout() {
     local current="$1" primary="$2" laptop="$3" saved="$4" action="$5" single_output="${6:-}"
     local park_x output position program changed
@@ -133,23 +166,20 @@ apply_extend_layout() {
         apply_monitor "$primary" "0x0"
         return
     fi
-    if [ "$action" = single ] && [ -n "$single_output" ]; then
-        # Geometry changes reflow only the selected output. Keep the other
-        # displays fixed instead of parking every output during the update.
-        apply_monitor "$single_output" "$(position_for "$single_output" "0x0")"
-        return
-    fi
-    if [ "$action" = layout ] && [ "$saved" = true ]; then
-        # A normal drag changes just one output. Reconfigure that output in
-        # place so the cursor never sees the temporary parking layout.
+    if [ "$saved" = true ] && { [ "$action" = layout ] || [ "$action" = single ]; }; then
+        # Apply in place when only one output needs to move. A geometry
+        # change that shifts neighboring outputs needs the full layout.
         changed="$(jq -nr --argjson monitors "$current" --argjson positions "$(state | jq '.positions')" '
             [$monitors[] | select(($positions[.name] // "") != ((.x | tostring) + "x" + (.y | tostring))) | .name]
             | if length == 0 then "" elif length == 1 then .[0] else "multiple" end
         ')"
-        if [ -z "$changed" ]; then
+        if [ "$action" = layout ] && [ -z "$changed" ]; then
             return
-        elif [ "$changed" != multiple ]; then
+        elif [ "$action" = layout ] && [ "$changed" != multiple ]; then
             apply_monitor "$changed" "$(position_for "$changed" "0x0")"
+            return
+        elif [ "$action" = single ] && { [ -z "$changed" ] || [ "$changed" = "$single_output" ]; }; then
+            apply_monitor "$single_output" "$(position_for "$single_output" "0x0")"
             return
         fi
     fi
@@ -239,7 +269,7 @@ apply_workspaces() {
 }
 
 apply() {
-    local current mode primary laptop secondary saved_positions_complete anchor action="${1:-}" single_output="${2:-}"
+    local current mode primary laptop secondary config saved_layout_valid anchor action="${1:-}" single_output="${2:-}"
     current="$(monitors)"
     anchor="$(cursor_anchor "$current")"
     mode="$(state | jq -r '.mode // "extend"')"
@@ -259,12 +289,6 @@ apply() {
 
     secondary="$(jq -r --arg primary "$primary" '.[] | select(.name != $primary and (.name | startswith("eDP-") | not)) | .name' <<<"$current" | head -n1)"
 
-    saved_positions_complete=false
-    if jq -en --argjson monitors "$current" --argjson saved "$(state)" \
-        'all($monitors[]; ($saved.positions[.name] // "") | test("^[0-9]+x[0-9]+$"))' >/dev/null 2>&1; then
-        saved_positions_complete=true
-    fi
-
     if [ "$mode" = "duplicate" ]; then
         apply_monitor "$primary" "$(position_for "$primary" "0x0")"
         while IFS= read -r output; do
@@ -275,7 +299,12 @@ apply() {
         return
     fi
 
-    apply_extend_layout "$current" "$primary" "$laptop" "$saved_positions_complete" "$action" "$single_output"
+    config="$(state)"
+    saved_layout_valid=false
+    if valid_layout "$current" "$(jq '.positions // {}' <<<"$config")" "$config"; then
+        saved_layout_valid=true
+    fi
+    apply_extend_layout "$current" "$primary" "$laptop" "$saved_layout_valid" "$action" "$single_output"
     if [ "$action" != layout ] && [ "$action" != single ]; then
         apply_workspaces "$primary" "$secondary" "$laptop" "$mode"
     fi
@@ -436,33 +465,7 @@ case "${1:-status}" in
         # outputs have coordinates, none overlap, and every output is reachable
         # by crossing an edge with positive overlap. One pixel of tolerance
         # accounts for rounded logical widths at fractional scale.
-        if ! jq -en --argjson monitors "$current" --argjson positions "$2" '
-            def adjacent($a; $b):
-                ((($a.x + $a.w - $b.x | fabs) <= 1 or ($b.x + $b.w - $a.x | fabs) <= 1)
-                 and $a.y < $b.y + $b.h - 1 and $b.y < $a.y + $a.h - 1)
-                or ((($a.y + $a.h - $b.y | fabs) <= 1 or ($b.y + $b.h - $a.y | fabs) <= 1)
-                 and $a.x < $b.x + $b.w - 1 and $b.x < $a.x + $a.w - 1);
-            def overlaps($a; $b):
-                $a.x < $b.x + $b.w - 1 and $b.x < $a.x + $a.w - 1 and
-                $a.y < $b.y + $b.h - 1 and $b.y < $a.y + $a.h - 1;
-            ($monitors | map(. as $m | ($positions[$m.name] // "") as $p |
-                select($p | test("^[0-9]+x[0-9]+$")) |
-                ($p | split("x") | map(tonumber)) as $xy |
-                (if (($m.transform // 0) % 2) == 1 then $m.height else $m.width end) as $raw_width |
-                (if (($m.transform // 0) % 2) == 1 then $m.width else $m.height end) as $raw_height |
-                {name: $m.name, x: $xy[0], y: $xy[1],
-                 w: ($raw_width / (if $m.scale > 0 then $m.scale else 1 end)),
-                 h: ($raw_height / (if $m.scale > 0 then $m.scale else 1 end))})) as $rects |
-            ($rects | length) == ($monitors | length) and
-            (all(range(0; $rects | length); . as $i |
-                all(range($i + 1; $rects | length); . as $j |
-                    overlaps($rects[$i]; $rects[$j]) | not))) and
-            (reduce range(0; $rects | length) as $pass ([0];
-                . as $seen | reduce range(0; $rects | length) as $i (.;
-                    if ($seen | any(. == $i)) or
-                       ($seen | any(. as $j | adjacent($rects[$i]; $rects[$j])))
-                    then . + [$i] | unique else . end)) | length) == ($rects | length)
-        ' >/dev/null 2>&1; then
+        if ! valid_layout "$current" "$2" '{}'; then
             printf 'Rejected layout: displays must touch at an edge and cannot overlap\n' >&2
             exit 2
         fi
