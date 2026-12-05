@@ -421,7 +421,9 @@ FocusScope {
         height: Math.max(1, root.height)
         y: 0
         opacity: root.surfaceOpacity
-        layer.enabled: true
+        // Group the fade, then draw icons and text directly at the window's scale.
+        layer.enabled: root.reveal > 0 && root.reveal < 1
+        layer.smooth: true
 
             HoverHandler {
                 id: boundsHover
@@ -831,6 +833,7 @@ FocusScope {
                                                 }
 
                                                 layer.enabled: selected
+                                                layer.smooth: true
                                                 layer.effect: MultiEffect {
                                                     shadowEnabled: true
                                                     shadowColor: Qt.rgba(0, 0, 0, 0.34)
