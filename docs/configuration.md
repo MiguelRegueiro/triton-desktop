@@ -15,6 +15,16 @@ Store machine-specific settings under `$XDG_CONFIG_HOME` (normally `~/.config`),
 
 The display board snaps monitors to a touching edge and rejects overlapping or disconnected layouts. If a saved layout prevents the pointer from moving between displays, run `~/.config/hypr/scripts/displayctl reset-layout`.
 
+### Fractional scaling for games and XWayland apps
+
+If Steam or a game looks pixelated on a fractionally scaled display, close the affected app and try this in the current Hyprland session.
+
+```sh
+hyprctl eval 'hl.config({ xwayland = { force_zero_scaling = true } })'
+```
+
+Native Wayland apps still follow each display's scale. XWayland apps render without compositor scaling across all displays, so some may look smaller and need their own UI zoom. Reopen the game and check that its resolution matches the monitor's native resolution. The change is temporary. To restore compositor scaling for XWayland, run the same command with `false`. [Hyprland XWayland documentation](https://wiki.hypr.land/configuring/extra/xwayland/)
+
 ## Appearance
 
 The installer links bundled fonts and the Bibata cursor theme into `$XDG_DATA_HOME` (normally `~/.local/share`). Apply the links again with `./installer/install-assets.sh`. Existing files and directories are preserved. Quickshell uses Adwaita Sans, Cantarell, and the bundled Symbols Nerd Font Mono. On Arch, install `adwaita-fonts` and `cantarell-fonts`.
