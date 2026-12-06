@@ -244,16 +244,19 @@ workspace_ranges() {
 }
 
 apply_workspaces() {
-    local ranges="$1" workspaces program result
+    local ranges="$1" primary="$2" workspaces program result
     workspaces="$(hyprctl -j workspaces)" || return 1
-    program="$(jq -nr --argjson ranges "$ranges" --argjson workspaces "$workspaces" '
+    program="$(jq -nr --argjson ranges "$ranges" --arg primary "$primary" --argjson workspaces "$workspaces" '
         def target($id):
             [$ranges[] | select($id >= .start and ($id <= .end or .end == 99))][0].output;
         ($ranges | group_by(.output) | map(min_by(.start).start)) as $defaults |
+        ([$ranges[] | .output as $output | range(.start; .end + 1) | {output: $output, id: .}]
+         | group_by(.output) | map("[\(.[0].output | @json)] = {\(sort_by(.id) | map(.id | tostring) | join(", "))}") | join(", ")) as $slots |
         ([range(1; 100) as $id |
             "hl.workspace_rule({ workspace = \($id | tostring | @json), monitor = \(target($id) | @json), default = \($defaults | index($id) != null) })"] +
          [$workspaces[] | select(.id > 0) | target(.id) as $output | select(.monitor != $output) |
-            "hl.dispatch(hl.dsp.workspace.move({ workspace = \(.id), monitor = \($output | @json) }))"]) |
+            "hl.dispatch(hl.dsp.workspace.move({ workspace = \(.id), monitor = \($output | @json) }))"] +
+         ["require(\"conf.workspaces\").set_scroll_slots(\($primary | @json), {\($slots)})"]) |
         "do " + join("; ") + " end"
     ')" || return 1
     if ! result="$(hyprctl eval "$program" 2>&1)"; then
@@ -289,7 +292,7 @@ apply() {
         while IFS= read -r output; do
             [ -z "$output" ] || [ "$output" = "$primary" ] || apply_monitor "$output" "0x0" "$primary"
         done < <(jq -r '.[].name' <<<"$current")
-        apply_workspaces "$ranges"
+        apply_workspaces "$ranges" "$primary"
         restore_cursor "$anchor" "$primary"
         return
     fi
@@ -300,7 +303,7 @@ apply() {
     fi
     apply_extend_layout "$current" "$primary" "$laptop" "$saved_layout_valid" "$action" "$single_output"
     if [ "$action" != layout ] && [ "$action" != single ]; then
-        apply_workspaces "$ranges"
+        apply_workspaces "$ranges" "$primary"
     fi
     restore_cursor "$anchor" "$primary"
 }
@@ -352,7 +355,10 @@ case "${1:-status}" in
         # A machine without local state keeps its existing local monitor
         # override. This preserves the presentation laptop's duplicate-only
         # configuration until its owner explicitly uses this controller.
-        [ "$1" != "restore" ] || [ -e "$state_file" ] || exit 0
+        if [ "$1" = restore ] && [ ! -e "$state_file" ]; then
+            [ -e "$state_dir/monitors.lua" ] || "$0" route-workspaces
+            exit
+        fi
         apply
         if [ "$1" = restore ]; then
             # Login has already created a workspace on each output. Select the
@@ -366,7 +372,7 @@ case "${1:-status}" in
         profile="$(status)"
         ranges="$(jq '.workspaceRanges' <<<"$profile")"
         if jq -e 'length > 0' >/dev/null <<<"$ranges"; then
-            apply_workspaces "$ranges"
+            apply_workspaces "$ranges" "$(jq -r '.primary' <<<"$profile")"
         fi
         ;;
     workspace-assignments)
@@ -395,9 +401,9 @@ case "${1:-status}" in
             exit 2
         fi
         ranges="$(workspace_ranges "$current" "$primary" "$mode" "$assignments")"
-        if ! apply_workspaces "$ranges" ||
+        if ! apply_workspaces "$ranges" "$primary" ||
             ! state | jq --argjson assignments "$assignments" '.workspaceAssignments = $assignments' | save_state; then
-            apply_workspaces "$(jq '.workspaceRanges' <<<"$profile")" || true
+            apply_workspaces "$(jq '.workspaceRanges' <<<"$profile")" "$primary" || true
             exit 1
         fi
         ;;

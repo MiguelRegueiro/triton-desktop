@@ -13,6 +13,13 @@ end
 -- resolutions, scales, transforms, and positions outside the shared config.
 hl.monitor({ output = "", mode = "preferred", position = "auto", scale = "auto" })
 
+local monitors = hl.get_monitors({ all = true })
+if #monitors > 0 then
+    hl.on("config.reloaded", function()
+        hl.exec_cmd("~/.config/hypr/scripts/displayctl route-workspaces")
+    end)
+end
+
 local profile = io.open(state_dir .. "/displays.json", "r")
 if not profile then
     return
@@ -21,14 +28,12 @@ profile:close()
 
 -- Display Settings applies explicit rules at runtime. Carry them through a
 -- config reload so the first-run fallback cannot move or modeset live outputs.
-local monitors = hl.get_monitors({ all = true })
 local mirror_sources = {}
 for _, monitor in ipairs(monitors) do
     for _, mirror in ipairs(monitor.mirrors) do
         mirror_sources[mirror.name] = monitor.name
     end
 end
-
 for _, monitor in ipairs(monitors) do
     if monitor.enabled then
         hl.monitor({
@@ -40,10 +45,4 @@ for _, monitor in ipairs(monitors) do
             mirror = mirror_sources[monitor.name] or "",
         })
     end
-end
-
-if #monitors > 0 then
-    hl.on("config.reloaded", function()
-        hl.exec_cmd("~/.config/hypr/scripts/displayctl route-workspaces")
-    end)
 end

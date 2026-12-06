@@ -41,8 +41,9 @@ Item {
 
     function pinnedWorkspaces(output) {
         const ids = [];
+        const limit = output === primary ? 5 : 1;
         for (const range of rangesFor(output)) {
-            for (let id = range.start; id <= range.end && ids.length < 5; id++)
+            for (let id = range.start; id <= range.end && ids.length < limit; id++)
                 ids.push(id);
         }
         return ids;

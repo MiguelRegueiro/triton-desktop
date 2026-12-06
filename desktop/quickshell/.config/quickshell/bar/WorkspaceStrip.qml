@@ -143,6 +143,7 @@ Row {
             workspaceId: wsRow.compositorService.workspaceId(modelData)
             workspace: modelData
             visible: wsRow.pinnedWorkspaceIds.indexOf(workspaceId) === -1 && wsRow.belongsToScreen(modelData)
+                && (active || occupied)
         }
     }
 

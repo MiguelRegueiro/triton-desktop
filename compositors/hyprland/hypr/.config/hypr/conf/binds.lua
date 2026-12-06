@@ -2,6 +2,7 @@
 
 local vars = require("conf.vars")
 local shortcuts = require("conf.keyboard-shortcuts")
+local workspaces = require("conf.workspaces")
 
 hl.define_submap("triton-shortcut-capture", function()
     hl.bind("Escape", hl.dsp.submap("reset"))
@@ -161,5 +162,5 @@ hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true 
 -- Mouse window management and workspace scrolling.
 hl.bind(main_mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(main_mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
-hl.bind(main_mod .. " + mouse_up", hl.dsp.focus({ workspace = "r+1" }))
-hl.bind(main_mod .. " + mouse_down", hl.dsp.focus({ workspace = "r-1" }))
+hl.bind(main_mod .. " + mouse_up", function() workspaces.scroll(1) end)
+hl.bind(main_mod .. " + mouse_down", function() workspaces.scroll(-1) end)
