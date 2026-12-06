@@ -46,15 +46,7 @@ hl.bind(main_mod .. " + Left", hl.dsp.focus({ direction = "left" }))
 hl.bind(main_mod .. " + Right", hl.dsp.focus({ direction = "right" }))
 hl.bind(main_mod .. " + CTRL + F", hl.dsp.window.float({ action = "toggle" }))
 
--- Alt-Tab style focus cycling.
-hl.bind("ALT + Tab", function()
-    hl.dispatch(hl.dsp.window.cycle_next())
-    hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top" }))
-end)
-hl.bind("ALT + SHIFT + Tab", function()
-    hl.dispatch(hl.dsp.window.cycle_next({ next = false }))
-    hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top" }))
-end)
+-- Cycle window focus.
 hl.bind("ALT + Escape", hl.dsp.window.cycle_next())
 hl.bind("ALT + SHIFT + Escape", hl.dsp.window.cycle_next({ next = false }))
 
@@ -169,5 +161,5 @@ hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true 
 -- Mouse window management and workspace scrolling.
 hl.bind(main_mod .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(main_mod .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
-hl.bind(main_mod .. " + mouse_up", hl.dsp.focus({ workspace = "m+1" }))
-hl.bind(main_mod .. " + mouse_down", hl.dsp.focus({ workspace = "m-1" }))
+hl.bind(main_mod .. " + mouse_up", hl.dsp.focus({ workspace = "r+1" }))
+hl.bind(main_mod .. " + mouse_down", hl.dsp.focus({ workspace = "r-1" }))
