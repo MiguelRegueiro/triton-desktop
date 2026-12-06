@@ -114,15 +114,11 @@ Item {
     }
 
     function workspaceLabel(output) {
-        if (!output)
+        const ranges = displayService.rangesFor(output);
+        if (ranges.length === 0)
             return "";
-        if (displayService.monitors.length === 1)
-            return "Workspaces 1+";
-        if (output === displayService.primary)
-            return "Workspaces 1–9";
-        if (output.indexOf("eDP-") === 0)
-            return displayService.monitors.length > 2 ? "Workspaces 20+" : "Workspaces 10+";
-        return "Workspaces 10–19";
+        return "Workspaces " + ranges.map(range => range.end === 99 ? range.start + "+"
+            : range.start === range.end ? String(range.start) : range.start + "–" + range.end).join(", ");
     }
 
     function orientationLabel(transform) {
@@ -450,7 +446,8 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 7
-                        width: workspaceText.implicitWidth + 14
+                        visible: workspaceText.text.length > 0
+                        width: Math.min(workspaceText.implicitWidth + 14, parent.width - 12)
                         height: 18
                         radius: 9
                         color: primary ? Qt.rgba(1, 1, 1, 0.16) : QS.cardBg
@@ -460,6 +457,9 @@ Item {
 
                             anchors.centerIn: parent
                             text: root.workspaceLabel(modelData.name)
+                            width: parent.width - 14
+                            horizontalAlignment: Text.AlignHCenter
+                            elide: Text.ElideRight
                             font.family: Theme.fontUi
                             font.pixelSize: 9
                             font.weight: Font.Medium
@@ -634,6 +634,41 @@ Item {
                 }
             }
         }
+        GridLayout {
+            Layout.fillWidth: true
+            visible: root.showAdvanced
+            columns: width >= 700 ? 2 : 1
+            columnSpacing: 8
+            rowSpacing: 8
+
+            DisplayOptionRow {
+                readonly property string preference: root.displayService.secondaryBarSummary
+                label: "Secondary top bars"
+                valueText: preference === "mixed" ? "Mixed" : preference === "workspaces" ? "Workspaces only" : "Hidden"
+                options: [{ label: "Hidden", value: "hidden" }, { label: "Workspaces only", value: "workspaces" }]
+                currentValue: preference
+                busy: root.displayService.busy
+                visible: root.displayService.mode === "extend" && root.displayService.displayCount > 1
+                onChosen: value => root.displayService.setSecondaryBar("all", value)
+            }
+            DisplayOptionRow {
+                label: "Workspace numbers"
+                currentValue: root.displayService.workspaceNumberStyle
+                options: [
+                    { label: "Arabic (1, 2, 3)", value: "arabic" },
+                    { label: "Kanji (一、二、三)", value: "kanji" },
+                    { label: "Kanji 1–9, Arabic 10+", value: "mixed" }
+                ]
+                valueText: options.find(option => option.value === currentValue)?.label || "Kanji (一、二、三)"
+                busy: root.displayService.busy
+                onChosen: value => root.displayService.setWorkspaceNumberStyle(value)
+            }
+        }
+        WorkspaceAssignmentsEditor {
+            Layout.fillWidth: true
+            visible: root.showAdvanced && root.displayService.mode === "extend" && root.displayService.displayCount > 1
+            displayService: root.displayService
+        }
         RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: 36
@@ -714,6 +749,17 @@ Item {
                 busy: root.displayService.busy
                 visible: root.showAdvanced && root.selectedMonitor !== null
                 onChosen: scale => root.displayService.setScale(root.selectedMonitor.name, scale)
+            }
+            DisplayOptionRow {
+                readonly property string preference: root.selectedMonitor ? root.displayService.secondaryBarFor(root.selectedMonitor.name) : "hidden"
+                label: "Top bar"
+                valueText: preference === "workspaces" ? "Workspaces only" : "Hidden"
+                options: [{ label: "Hidden", value: "hidden" }, { label: "Workspaces only", value: "workspaces" }]
+                currentValue: preference
+                busy: root.displayService.busy
+                visible: root.showAdvanced && root.selectedMonitor !== null && root.displayService.mode === "extend"
+                    && root.displayService.displayCount > 1 && !root.selectedIsPrimary
+                onChosen: value => root.displayService.setSecondaryBar(root.selectedMonitor.name, value)
             }
         }
         Text {

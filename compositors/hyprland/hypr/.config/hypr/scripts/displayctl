@@ -224,52 +224,46 @@ apply_extend_layout() {
     fi
 }
 
-workspace_target() {
-    local id="$1" primary="$2" secondary="$3" laptop="$4" mode="$5"
-    if [ "$mode" = duplicate ] || [ "$id" -lt 10 ]; then
-        printf '%s\n' "$primary"
-    elif [ "$id" -lt 20 ]; then
-        printf '%s\n' "${secondary:-${laptop:-$primary}}"
-    else
-        printf '%s\n' "${laptop:-${secondary:-$primary}}"
-    fi
+workspace_ranges() {
+    jq -cn --argjson monitors "$1" --arg primary "$2" --arg mode "$3" --argjson custom "$4" '
+        ($monitors | map(select(.disabled != true) | .name)) as $outputs |
+        ([$primary] + ($outputs | map(select(. != $primary and (startswith("eDP-") | not))))
+                    + ($outputs | map(select(. != $primary and startswith("eDP-"))))) as $ordered |
+        if $primary == "" then []
+        elif $mode == "duplicate" or ($outputs | length) <= 1 then
+            [{output: $primary, start: 1, end: 99}]
+        elif ($custom | length) > 0 and
+             all($outputs[]; . as $output | any($custom[]; .output == $output)) then
+            $custom | sort_by(.start) | map(
+                .output as $output | if ($outputs | index($output)) == null then .output = $primary else . end)
+        else
+            [range(0; $ordered | length) as $i |
+             {output: $ordered[$i], start: (if $i == 0 then 1 else $i * 10 end),
+              end: (if $i == ($ordered | length) - 1 then 99 else ($i + 1) * 10 - 1 end)}]
+        end'
 }
 
 apply_workspaces() {
-    local primary="$1" secondary="$2" laptop="$3" mode="$4"
-    local workspace monitor target program default_workspace
-    program="do "
-
-    # Bind workspaces that do not exist yet as well as moving existing ones.
-    # Numbered workspace rules are installed through 99.
-    for workspace in $(seq 1 99); do
-        target="$(workspace_target "$workspace" "$primary" "$secondary" "$laptop" "$mode")"
-        default_workspace=false
-        if [ "$workspace" -eq 1 ] || \
-           { [ "$mode" = extend ] && [ "$workspace" -eq 10 ] && [ "$target" != "$primary" ]; } || \
-           { [ "$mode" = extend ] && [ "$workspace" -eq 20 ] && [ -n "$secondary" ] && [ -n "$laptop" ] && [ "$laptop" != "$primary" ]; }; then
-            default_workspace=true
-        fi
-        program+="hl.workspace_rule({ workspace = $(lua_string "$workspace"), monitor = $(lua_string "$target"), default = $default_workspace }); "
-    done
-
-    while IFS=$'\t' read -r workspace monitor; do
-        [[ "$workspace" =~ ^[1-9][0-9]*$ ]] || continue
-        target="$(workspace_target "$workspace" "$primary" "$secondary" "$laptop" "$mode")"
-        if [ "$monitor" != "$target" ]; then
-            program+="hl.dispatch(hl.dsp.workspace.move({ workspace = $workspace, monitor = $(lua_string "$target") })); "
-        fi
-    done < <(hyprctl -j workspaces | jq -r '.[] | select(.id > 0) | "\(.id)\t\(.monitor)"')
-
-    local result
-    if ! result="$(hyprctl eval "${program}end" 2>&1)"; then
+    local ranges="$1" workspaces program result
+    workspaces="$(hyprctl -j workspaces)" || return 1
+    program="$(jq -nr --argjson ranges "$ranges" --argjson workspaces "$workspaces" '
+        def target($id):
+            [$ranges[] | select($id >= .start and ($id <= .end or .end == 99))][0].output;
+        ($ranges | group_by(.output) | map(min_by(.start).start)) as $defaults |
+        ([range(1; 100) as $id |
+            "hl.workspace_rule({ workspace = \($id | tostring | @json), monitor = \(target($id) | @json), default = \($defaults | index($id) != null) })"] +
+         [$workspaces[] | select(.id > 0) | target(.id) as $output | select(.monitor != $output) |
+            "hl.dispatch(hl.dsp.workspace.move({ workspace = \(.id), monitor = \($output | @json) }))"]) |
+        "do " + join("; ") + " end"
+    ')" || return 1
+    if ! result="$(hyprctl eval "$program" 2>&1)"; then
         printf '%s\n' "$result" >&2
         return 1
     fi
 }
 
 apply() {
-    local current mode primary laptop secondary config saved_layout_valid anchor action="${1:-}" single_output="${2:-}"
+    local current mode primary laptop config ranges saved_layout_valid anchor action="${1:-}" single_output="${2:-}"
     current="$(monitors)"
     anchor="$(cursor_anchor "$current")"
     mode="$(state | jq -r '.mode // "extend"')"
@@ -287,32 +281,32 @@ apply() {
         state | jq --arg output "$primary" '.primary = $output' | save_state
     fi
 
-    secondary="$(jq -r --arg primary "$primary" '.[] | select(.name != $primary and (.name | startswith("eDP-") | not)) | .name' <<<"$current" | head -n1)"
+    config="$(state)"
+    ranges="$(workspace_ranges "$current" "$primary" "$mode" "$(jq '.workspaceAssignments // []' <<<"$config")")"
 
     if [ "$mode" = "duplicate" ]; then
         apply_monitor "$primary" "$(position_for "$primary" "0x0")"
         while IFS= read -r output; do
             [ -z "$output" ] || [ "$output" = "$primary" ] || apply_monitor "$output" "0x0" "$primary"
         done < <(jq -r '.[].name' <<<"$current")
-        apply_workspaces "$primary" "$secondary" "$laptop" "$mode"
+        apply_workspaces "$ranges"
         restore_cursor "$anchor" "$primary"
         return
     fi
 
-    config="$(state)"
     saved_layout_valid=false
     if valid_layout "$current" "$(jq '.positions // {}' <<<"$config")" "$config"; then
         saved_layout_valid=true
     fi
     apply_extend_layout "$current" "$primary" "$laptop" "$saved_layout_valid" "$action" "$single_output"
     if [ "$action" != layout ] && [ "$action" != single ]; then
-        apply_workspaces "$primary" "$secondary" "$laptop" "$mode"
+        apply_workspaces "$ranges"
     fi
     restore_cursor "$anchor" "$primary"
 }
 
 status() {
-    local current config configured=false primary actual_mode
+    local current config configured=false primary actual_mode ranges
     current="$(monitors)"
     config="$(state)"
     [ -e "$state_file" ] && configured=true
@@ -323,7 +317,15 @@ status() {
     fi
     actual_mode="$(jq -r 'if length > 1 then (if any(.[]; (.mirrorOf // "none") != "none") then "duplicate" else "extend" end) else "" end' <<<"$current")"
     [ -n "$actual_mode" ] || actual_mode="$(jq -r '.mode // "extend"' <<<"$config")"
-    jq -cn --argjson monitors "$current" --argjson config "$config" --argjson configured "$configured" --arg primary "$primary" --arg mode "$actual_mode" '{configured: $configured, mode: $mode, primary: $primary, positions: ($config.positions // {}), transforms: ($config.transforms // {}), outputModes: ($config.outputModes // {}), scales: ($config.scales // {}), monitors: $monitors}'
+    ranges="$(workspace_ranges "$current" "$primary" "$actual_mode" "$(jq '.workspaceAssignments // []' <<<"$config")")"
+    jq -cn --argjson monitors "$current" --argjson config "$config" --argjson configured "$configured" \
+        --arg primary "$primary" --arg mode "$actual_mode" --argjson ranges "$ranges" \
+        '{configured: $configured, mode: $mode, primary: $primary, positions: ($config.positions // {}),
+          transforms: ($config.transforms // {}), outputModes: ($config.outputModes // {}), scales: ($config.scales // {}),
+          workspaceRanges: $ranges, workspaceAssignments: ($config.workspaceAssignments // []),
+          secondaryBars: ($config.secondaryBars // {}),
+          secondaryBarDefault: ($config.secondaryBarDefault // "hidden"),
+          workspaceNumberStyle: ($config.workspaceNumberStyle // "kanji"), monitors: $monitors}'
 }
 
 reflow_for() {
@@ -355,17 +357,73 @@ case "${1:-status}" in
         if [ "$1" = restore ]; then
             # Login has already created a workspace on each output. Select the
             # primary display's default once, after its workspace rules exist.
-            hyprctl dispatch 'hl.dsp.focus({ workspace = 1 })' >/dev/null
+            profile="$(status)"
+            startup_workspace="$(jq -r '.primary as $primary | [.workspaceRanges[] | select(.output == $primary)][0].start // 1' <<<"$profile")"
+            hyprctl dispatch "hl.dsp.focus({ workspace = $startup_workspace })" >/dev/null
         fi
         ;;
     route-workspaces)
-        current="$(monitors)"
         profile="$(status)"
+        ranges="$(jq '.workspaceRanges' <<<"$profile")"
+        if jq -e 'length > 0' >/dev/null <<<"$ranges"; then
+            apply_workspaces "$ranges"
+        fi
+        ;;
+    workspace-assignments)
+        [ "$#" -eq 2 ] || exit 2
+        profile="$(status)"
+        current="$(jq '.monitors | map(select(.disabled != true))' <<<"$profile")"
         primary="$(jq -r '.primary' <<<"$profile")"
         mode="$(jq -r '.mode' <<<"$profile")"
-        laptop="$(jq -r '.[] | select(.name | startswith("eDP-")) | .name' <<<"$current" | head -n1)"
-        secondary="$(jq -r --arg primary "$primary" '.[] | select(.name != $primary and (.name | startswith("eDP-") | not)) | .name' <<<"$current" | head -n1)"
-        [ -n "$primary" ] && apply_workspaces "$primary" "$secondary" "$laptop" "$mode"
+        [ "$mode" = extend ] && [ "$(jq 'length' <<<"$current")" -gt 1 ] || {
+            printf '%s\n' 'Workspace assignments require multiple extended displays.' >&2
+            exit 2
+        }
+        if ! assignments="$(jq -cen --argjson current "$current" --argjson ranges "$2" '
+            def workspace_number: type == "number" and . == floor and . >= 1 and . <= 99;
+            if $ranges == [] then []
+            else ($ranges | sort_by(.start)) as $sorted |
+                select(all($sorted[]; (.output | type == "string" and length > 0)
+                    and (.start | workspace_number) and (.end | workspace_number) and .start <= .end)) |
+                select(($sorted | map(.output) | unique | length) == ($sorted | length) and
+                    all($current[]; .name as $output | any($sorted[]; .output == $output))) |
+                select($sorted[0].start == 1 and $sorted[-1].end == 99 and
+                    all(range(1; $sorted | length); . as $i | $sorted[$i].start == $sorted[$i-1].end + 1)) |
+                $sorted
+            end' 2>/dev/null)"; then
+            printf '%s\n' 'Assign workspaces 1–99 once, with one continuous range per display and no gaps.' >&2
+            exit 2
+        fi
+        ranges="$(workspace_ranges "$current" "$primary" "$mode" "$assignments")"
+        if ! apply_workspaces "$ranges" ||
+            ! state | jq --argjson assignments "$assignments" '.workspaceAssignments = $assignments' | save_state; then
+            apply_workspaces "$(jq '.workspaceRanges' <<<"$profile")" || true
+            exit 1
+        fi
+        ;;
+    workspace-number-style)
+        [ "$#" -eq 2 ] || exit 2
+        case "$2" in
+            arabic | kanji | mixed) ;;
+            *) printf '%s\n' 'Unknown workspace number style.' >&2; exit 2 ;;
+        esac
+        state | jq --arg style "$2" '.workspaceNumberStyle = $style' | save_state
+        ;;
+    secondary-bar)
+        [ "$#" -eq 3 ] || exit 2
+        case "$3" in
+            hidden | workspaces) ;;
+            *) exit 2 ;;
+        esac
+        if [ "$2" = all ]; then
+            state | jq --arg preference "$3" '.secondaryBarDefault = $preference | .secondaryBars = {}' | save_state
+            exit
+        fi
+        if ! monitors | jq -e --arg output "$2" 'any(.[]; .name == $output and .disabled != true)' >/dev/null; then
+            printf '%s\n' 'Display is not connected.' >&2
+            exit 2
+        fi
+        state | jq --arg output "$2" --arg preference "$3" '.secondaryBars[$output] = $preference' | save_state
         ;;
     mode)
         case "${2:-}" in
@@ -491,7 +549,7 @@ case "${1:-status}" in
         esac
         ;;
     *)
-        printf 'Usage: %s [status|apply|restore|route-workspaces|mode|primary|transform|output-mode|scale|layout|reset-layout|dpms]\n' "$0" >&2
+        printf 'Usage: %s [status|apply|restore|route-workspaces|workspace-assignments|workspace-number-style|secondary-bar|mode|primary|transform|output-mode|scale|layout|reset-layout|dpms]\n' "$0" >&2
         exit 2
         ;;
 esac

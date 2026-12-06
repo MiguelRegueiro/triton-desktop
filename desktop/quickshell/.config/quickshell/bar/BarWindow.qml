@@ -20,6 +20,9 @@ PanelWindow {
     required property var sshSessionsService
     readonly property var externalDrives: externalDrivesService && externalDrivesService.drives ? externalDrivesService.drives : []
     property bool showBar: true
+    property bool workspaceOnly: false
+    property var pinnedWorkspaceIds: [1, 2, 3, 4, 5]
+    property string workspaceNumberStyle: "kanji"
     property bool forceOverlay: false
     property bool quickSettingsOpen: false
     property bool notificationCenterOpen: false
@@ -49,6 +52,8 @@ PanelWindow {
     }
 
     function routeMenuPress(pointX, pointY) {
+        if (workspaceOnly)
+            return false;
         if (containsBarPoint(dateTimeTrigger, pointX, pointY)) {
             notificationCenterClicked();
             return true;
@@ -82,6 +87,8 @@ PanelWindow {
     }
 
     function routeMenuHover(pointX, pointY) {
+        if (workspaceOnly)
+            return false;
         let target = null;
         if (containsBarPoint(dateTimeTrigger, pointX, pointY))
             target = dateTimeTrigger;
@@ -162,12 +169,15 @@ PanelWindow {
                 compositorService: bar.compositorService
                 targetScreen: bar.targetScreen
                 screenName: bar.targetScreen ? bar.targetScreen.name : ""
+                pinnedWorkspaceIds: bar.pinnedWorkspaceIds
+                numberStyle: bar.workspaceNumberStyle
                 barHeight: Theme.barHeight
             }
 
             SystemStats {
                 id: systemStats
 
+                visible: !bar.workspaceOnly
                 platformService: bar.platformService
                 barHeight: Theme.barHeight
                 cpuMenuOpen: bar.cpuStatsOpen
@@ -180,6 +190,7 @@ PanelWindow {
         DateTimeNotificationTrigger {
             id: dateTimeTrigger
 
+            visible: !bar.workspaceOnly
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 top: parent.top
@@ -195,6 +206,7 @@ PanelWindow {
         RowLayout {
             id: rightRow
 
+            visible: !bar.workspaceOnly
             spacing: 0
 
             anchors {

@@ -12,7 +12,8 @@ Row {
     // Each strip follows the active workspace on its own monitor. The global
     // focusedWorkspace can briefly lag monitor state during session startup.
     readonly property int activeWorkspaceId: compositorService.workspaceId(compositorService.activeWorkspaceFor(targetScreen))
-    readonly property var pinnedWorkspaceIds: [1, 2, 3, 4, 5]
+    property var pinnedWorkspaceIds: [1, 2, 3, 4, 5]
+    property string numberStyle: "kanji"
 
     function dispatchWorkspace(workspace) {
         compositorService.focusWorkspace(workspace);
@@ -39,7 +40,8 @@ Row {
         const number = Number(name);
         const numerals = ["", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
 
-        if (!Number.isInteger(number) || number < 1 || number > 99)
+        if (!Number.isInteger(number) || number < 1 || number > 99
+            || numberStyle === "arabic" || (numberStyle === "mixed" && number >= 10))
             return name;
         if (number < 10)
             return numerals[number];

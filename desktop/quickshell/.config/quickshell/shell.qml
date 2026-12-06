@@ -885,7 +885,10 @@ ShellRoot {
 
                 targetScreen: modelData
                 compositorService: compositorServiceState
-                showBar: activeScreen
+                showBar: activeScreen || (displayServiceState.mode === "extend" && displayServiceState.secondaryBarFor(modelData.name) === "workspaces")
+                workspaceOnly: !activeScreen
+                workspaceNumberStyle: displayServiceState.workspaceNumberStyle
+                pinnedWorkspaceIds: displayServiceState.workspaceRanges.length > 0 ? displayServiceState.pinnedWorkspaces(modelData.name) : activeScreen ? [1, 2, 3, 4, 5] : []
                 forceOverlay: fullscreenPanelChromeActive
                 quickSettingsOpen: root.quickSettingsVisible
                 notificationCenterOpen: root.notificationCenterVisible

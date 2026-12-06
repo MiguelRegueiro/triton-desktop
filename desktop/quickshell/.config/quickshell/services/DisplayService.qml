@@ -11,6 +11,7 @@ Item {
 
     property bool busy: false
     property bool configured: false
+    property bool topologyChanged: false
     readonly property int displayCount: monitors.length
     property string lastError: ""
     property string mode: "extend"
@@ -20,6 +21,31 @@ Item {
     property var positions: ({})
     property var outputModes: ({})
     property var scales: ({})
+    property var workspaceRanges: []
+    property var workspaceAssignments: []
+    property string workspaceNumberStyle: "kanji"
+    property var secondaryBars: ({})
+    property string secondaryBarDefault: "hidden"
+    readonly property string secondaryBarSummary: {
+        const outputs = monitors.filter(monitor => !monitor.disabled && monitor.name !== primary);
+        const visibleBars = outputs.filter(monitor => secondaryBarFor(monitor.name) === "workspaces").length;
+        return visibleBars === 0 ? "hidden" : visibleBars === outputs.length ? "workspaces" : "mixed";
+    }
+
+    signal workspaceAssignmentsApplied()
+
+    function rangesFor(output) {
+        return workspaceRanges.filter(range => range.output === output);
+    }
+
+    function pinnedWorkspaces(output) {
+        const ids = [];
+        for (const range of rangesFor(output)) {
+            for (let id = range.start; id <= range.end && ids.length < 5; id++)
+                ids.push(id);
+        }
+        return ids;
+    }
 
     function refresh() {
         if (!statusProc.running)
@@ -37,6 +63,18 @@ Item {
     }
     function setScale(output, scale) {
         run("scale", output, String(scale));
+    }
+    function setWorkspaceAssignments(assignments) {
+        run("workspace-assignments", JSON.stringify(assignments));
+    }
+    function setWorkspaceNumberStyle(style) {
+        run("workspace-number-style", style);
+    }
+    function setSecondaryBar(output, preference) {
+        run("secondary-bar", output, preference);
+    }
+    function secondaryBarFor(output) {
+        return secondaryBars[output] || secondaryBarDefault;
     }
     function run() {
         if (commandPath.length === 0 || arguments.length === 0 || actionProc.running)
@@ -82,9 +120,18 @@ Item {
                     root.positions = state.positions || {};
                     root.outputModes = state.outputModes || {};
                     root.scales = state.scales || {};
+                    root.workspaceRanges = state.workspaceRanges || [];
+                    root.workspaceAssignments = state.workspaceAssignments || [];
+                    root.workspaceNumberStyle = state.workspaceNumberStyle || "kanji";
+                    root.secondaryBars = state.secondaryBars || {};
+                    root.secondaryBarDefault = state.secondaryBarDefault || "hidden";
                     root.monitors = nextMonitors;
-                    if (root.configured && previousOutputs.length > 0 && previousOutputs !== nextOutputs && !root.busy)
+                    if (root.configured && previousOutputs.length > 0 && previousOutputs !== nextOutputs)
+                        root.topologyChanged = true;
+                    if (root.topologyChanged && !root.busy) {
+                        root.topologyChanged = false;
                         root.run("apply");
+                    }
                 } catch (error) {
                     root.lastError = "Could not read display state";
                 }
@@ -101,6 +148,8 @@ Item {
         onExited: code => {
             if (code !== 0)
                 root.lastError = actionStderr.text.trim() || "Could not apply display settings";
+            else if (command[1] === "workspace-assignments")
+                root.workspaceAssignmentsApplied();
         }
 
         onRunningChanged: {
