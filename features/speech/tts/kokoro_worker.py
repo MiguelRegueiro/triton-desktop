@@ -92,7 +92,8 @@ def main():
             raise
         session = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
     model = Kokoro.from_session(session, str(ROOT / ".kokoro-model" / "voices-v1.0.bin"))
-    reply(ready=True, provider=session.get_providers()[0])
+    active_provider = session.get_providers()[0]
+    reply(ready=True, provider=active_provider)
 
     while select.select([sys.stdin], [], [], IDLE_SECONDS)[0]:
         line = sys.stdin.readline()
@@ -121,7 +122,11 @@ def main():
                 wav_path.unlink(missing_ok=True)
             reply(ok=True)
         except Exception as error:
-            reply(ok=False, error=str(error))
+            message = str(error)
+            retry_on_cpu = active_provider != "CPUExecutionProvider" and any(
+                marker in message.lower() for marker in ("failed to allocate memory", "out of memory", "cuda_error_out_of_memory")
+            )
+            reply(ok=False, error=message, retry_on_cpu=retry_on_cpu)
 
 
 if __name__ == "__main__":

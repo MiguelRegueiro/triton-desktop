@@ -37,16 +37,19 @@ class LocalWorker:
         self.process = None
         self.idle_timer = None
 
-    def _start(self):
+    def _start(self, *, cpu_only=False):
         if self.idle_timer:
             self.idle_timer.cancel()
             self.idle_timer = None
         if not self.python.is_file():
             raise RuntimeError(f"{self.name} is not installed.")
+        env = {**os.environ, "TOKENIZERS_PARALLELISM": "false"}
+        if cpu_only:
+            env["TRITON_TTS_KOKORO_DEVICE"] = "cpu"
         self.process = subprocess.Popen(
             [str(self.python), str(self.worker)], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL, text=True, bufsize=1,
-            env={**os.environ, "TOKENIZERS_PARALLELISM": "false"},
+            env=env,
         )
         message = self._read_message()
         if not message.get("ready"):
@@ -69,8 +72,13 @@ class LocalWorker:
             self.idle_timer.cancel()
             self.idle_timer = None
         if self.process:
-            self.process.terminate()
-            self.process = None
+            process, self.process = self.process, None
+            process.terminate()
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
 
     def _stop_after_idle(self):
         with self.lock:
@@ -81,14 +89,20 @@ class LocalWorker:
             if self.idle_timer:
                 self.idle_timer.cancel()
                 self.idle_timer = None
-            if not self.process or self.process.poll() is not None:
-                self._start()
+            request = json.dumps({"text": text, "output": str(destination), "voice": voice, "rate": rate}) + "\n"
             try:
-                assert self.process and self.process.stdin
-                self.process.stdin.write(json.dumps({"text": text, "output": str(destination), "voice": voice, "rate": rate}) + "\n")
-                self.process.stdin.flush()
-                result = self._read_message()
-                if not result.get("ok"):
+                for cpu_only in (False, True):
+                    if not self.process or self.process.poll() is not None:
+                        self._start(cpu_only=cpu_only)
+                    assert self.process and self.process.stdin
+                    self.process.stdin.write(request)
+                    self.process.stdin.flush()
+                    result = self._read_message()
+                    if result.get("ok"):
+                        break
+                    if not cpu_only and result.get("retry_on_cpu"):
+                        self._stop()
+                        continue
                     raise RuntimeError(result.get("error", f"{self.name} synthesis failed"))
                 # Playback uses the completed MP3, not the model. Keep the
                 # worker briefly for the next contiguous chunk, then release
