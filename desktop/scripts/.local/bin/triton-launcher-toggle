@@ -2,11 +2,74 @@
 
 qs_bin="${QS_BIN:-$(command -v qs 2>/dev/null || true)}"
 
-pkill -x rofi >/dev/null 2>&1 || true
-
 if [ -z "$qs_bin" ]; then
     echo "qs not found" >&2
     exit 1
 fi
 
-exec "$qs_bin" ipc call launcher toggle
+toggle_launcher() {
+    reply=$("$qs_bin" ipc --newest call launcher toggle 2>&1)
+    status=$?
+    case "$reply" in
+        *'Not ready to accept queries yet.'*) return 2 ;;
+    esac
+    [ -z "$reply" ] || printf '%s\n' "$reply" >&2
+    [ "$status" -eq 0 ] || return 1
+}
+
+toggle_launcher
+status=$?
+[ "$status" -eq 2 ] || exit "$status"
+
+# A normal hot reload briefly has more than one QML generation. Recover only
+# if IPC consistently reports that it cannot find a sole active generation.
+runtime_dir=${XDG_RUNTIME_DIR:-}
+[ -n "$runtime_dir" ] || exit 1
+recovery_lock=$runtime_dir/triton-launcher-recovery.lock
+mkdir "$recovery_lock" 2>/dev/null || exit 0
+trap 'rmdir "$recovery_lock"' EXIT
+trap 'exit 1' HUP INT TERM
+
+for attempt in 1 2 3 4 5 6 7 8; do
+    sleep 0.25
+    toggle_launcher
+    status=$?
+    [ "$status" -eq 2 ] || exit "$status"
+done
+
+pid=$("$qs_bin" list --newest | awk '/Process ID:/ { print $3; exit }')
+case "$pid" in
+    ''|*[!0-9]*|0|1) exit 1 ;;
+esac
+
+# Target this specific instance. QuickShell's IPC shutdown can fail when
+# multiple QML generations remain loaded after a broken reload.
+kill -TERM "$pid" || exit 1
+for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 0.25
+done
+if kill -0 "$pid" 2>/dev/null; then
+    echo "QuickShell did not exit after its IPC became unavailable" >&2
+    exit 1
+fi
+
+startup="$HOME/.config/hypr/scripts/start-session-quickshell"
+if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -x "$startup" ]; then
+    "$startup" </dev/null >/dev/null 2>&1 &
+else
+    "$qs_bin" -n -d </dev/null >/dev/null 2>&1 || exit 1
+fi
+
+# Open rather than toggle so retrying the request cannot close the launcher.
+for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    reply=$("$qs_bin" ipc --newest call launcher open 2>&1)
+    status=$?
+    case "$reply" in
+        *'Not ready to accept queries yet.'*) ;;
+        *) [ "$status" -ne 0 ] || exit 0 ;;
+    esac
+    sleep 0.25
+done
+printf '%s\n' "Could not open the launcher after restarting QuickShell: $reply" >&2
+exit 1

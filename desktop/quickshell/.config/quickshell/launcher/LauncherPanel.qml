@@ -21,7 +21,7 @@ FocusScope {
     readonly property bool hovered: panelHover.hovered || boundsHover.hovered
     readonly property real topLeftRadius: Theme.launcherSurfaceTopLeftRadius
     readonly property real topRightRadius: Theme.launcherSurfaceTopRightRadius
-    readonly property int openDuration: Theme.panelSnappyOpenDuration
+    readonly property int openDuration: 100
     readonly property real revealProgress: reveal
     readonly property real bodyWidth: Theme.launcherWidth
     readonly property real bodyHeight: Theme.launcherHeight
@@ -398,7 +398,7 @@ FocusScope {
                 target: root
                 property: "reveal"
                 curve: Components.Anim.StandardDecel
-                duration: Theme.topBarMenuOpenDuration
+                duration: root.openDuration
             }
         },
         Transition {
