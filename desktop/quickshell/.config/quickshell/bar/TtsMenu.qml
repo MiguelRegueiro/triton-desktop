@@ -21,7 +21,8 @@ PanelWindow {
     property int selectorOpen: 0
     readonly property var kokoroVoices: [
         { label: "Michael · US English male", value: "kokoro-michael" },
-        { label: "Onyx · US English male", value: "kokoro-onyx" }
+        { label: "Onyx · US English male", value: "kokoro-onyx" },
+        { label: "Alex · Spanish (Spain) male", value: "kokoro-alex" }
     ]
     readonly property var edgeVoices: [
         { label: "Christopher · Edge US male", value: "en-US-ChristopherNeural" },
