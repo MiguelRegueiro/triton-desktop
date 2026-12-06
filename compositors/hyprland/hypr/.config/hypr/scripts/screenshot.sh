@@ -48,7 +48,7 @@ notify_saved() {
     local action
 
     if command -v notify-send >/dev/null 2>&1; then
-        action="$(notify-send \
+        action="$(timeout -k 1s 60s notify-send \
             -a "Screenshot" \
             -i "image-x-generic" \
             -h "string:image-path:$1" \
@@ -128,6 +128,6 @@ window)
 esac
 
 copy_image "$file"
-notify_saved "$file"
 log "saved $file"
 printf '%s\n' "$file"
+notify_saved "$file" </dev/null >/dev/null 2>&1 &
