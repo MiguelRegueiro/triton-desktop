@@ -39,6 +39,8 @@ Rectangle {
             font.pixelSize: 13
         }
         Rectangle {
+            id: trigger
+
             Layout.preferredWidth: 194
             Layout.preferredHeight: 38
             radius: 10
@@ -82,24 +84,24 @@ Rectangle {
                 anchors.fill: parent
                 enabled: !root.busy && root.options.length > 0
                 cursorShape: Qt.PointingHandCursor
-                onClicked: menu.open()
+                onClicked: menu.opened ? menu.close() : menu.open()
             }
         }
     }
 
     Controls.Popup {
         id: menu
-        parent: root
-        x: root.width - width - 10
-        y: root.openBelow ? root.height + 6 : -height - 6
-        width: 210
+        parent: trigger
+        x: 0
+        y: root.openBelow ? trigger.height + 6 : -height - 6
+        width: trigger.width
         height: Math.min(288, root.options.length * 40 + 12)
         padding: 6
-        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
+        closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutsideParent
 
         background: Rectangle {
             radius: 12
-            color: "#282c34"
+            color: Qt.rgba(QS.surfaceBg.r, QS.surfaceBg.g, QS.surfaceBg.b, 1)
             border.width: 1
             border.color: QS.cardBorderHover
         }
@@ -114,19 +116,24 @@ Rectangle {
                 width: ListView.view.width
                 height: 40
                 radius: 8
-                color: selected ? Qt.rgba(0.24, 0.39, 0.69, 0.68)
+                color: selected ? QS.cardActiveBg
                                 : optionHover.hovered ? QS.chipBgHover : "transparent"
 
                 Text {
                     anchors.left: parent.left
                     anchors.leftMargin: 12
+                    anchors.right: checkmark.visible ? checkmark.left : parent.right
+                    anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
+                    elide: Text.ElideRight
                     text: parent.modelData.label
                     color: Theme.textPrimary
                     font.family: Theme.fontUi
                     font.pixelSize: 12
                 }
                 Text {
+                    id: checkmark
+
                     anchors.right: parent.right
                     anchors.rightMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
