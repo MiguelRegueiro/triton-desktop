@@ -19,6 +19,11 @@ Item {
     property var pendingPositions: null
     readonly property var selectedMonitor: displayService.monitors.find(m => m.name === (selectedOutput || displayService.primary)) || displayService.monitors[0] || null
     readonly property bool selectedIsPrimary: selectedMonitor !== null && selectedMonitor.name === displayService.primary
+    readonly property var secondaryBarOptions: [
+        { label: "Hidden", value: "hidden" },
+        { label: "Workspaces only", value: "workspaces" },
+        { label: "Workspaces and clock", value: "workspaces-clock" }
+    ]
     readonly property real layoutMinX: displayService.monitors.length > 0 ? Math.min.apply(null, displayService.monitors.map(monitor => monitorX(monitor))) : 0
     readonly property real layoutMinY: displayService.monitors.length > 0 ? Math.min.apply(null, displayService.monitors.map(monitor => monitorY(monitor))) : 0
     readonly property real layoutMaxX: displayService.monitors.length > 0 ? Math.max.apply(null, displayService.monitors.map(monitor => monitorX(monitor) + logicalWidth(monitor))) : 1
@@ -119,6 +124,12 @@ Item {
             return "";
         return "Workspaces " + ranges.map(range => range.end === 99 ? range.start + "+"
             : range.start === range.end ? String(range.start) : range.start + "–" + range.end).join(", ");
+    }
+
+    function secondaryBarLabel(preference) {
+        if (preference === "mixed")
+            return "Mixed";
+        return secondaryBarOptions.find(option => option.value === preference)?.label || "Hidden";
     }
 
     function orientationLabel(transform) {
@@ -644,8 +655,8 @@ Item {
             DisplayOptionRow {
                 readonly property string preference: root.displayService.secondaryBarSummary
                 label: "Secondary top bars"
-                valueText: preference === "mixed" ? "Mixed" : preference === "workspaces" ? "Workspaces only" : "Hidden"
-                options: [{ label: "Hidden", value: "hidden" }, { label: "Workspaces only", value: "workspaces" }]
+                valueText: root.secondaryBarLabel(preference)
+                options: root.secondaryBarOptions
                 currentValue: preference
                 busy: root.displayService.busy
                 visible: root.displayService.mode === "extend" && root.displayService.displayCount > 1
@@ -753,8 +764,8 @@ Item {
             DisplayOptionRow {
                 readonly property string preference: root.selectedMonitor ? root.displayService.secondaryBarFor(root.selectedMonitor.name) : "hidden"
                 label: "Top bar"
-                valueText: preference === "workspaces" ? "Workspaces only" : "Hidden"
-                options: [{ label: "Hidden", value: "hidden" }, { label: "Workspaces only", value: "workspaces" }]
+                valueText: root.secondaryBarLabel(preference)
+                options: root.secondaryBarOptions
                 currentValue: preference
                 busy: root.displayService.busy
                 visible: root.showAdvanced && root.selectedMonitor !== null && root.displayService.mode === "extend"

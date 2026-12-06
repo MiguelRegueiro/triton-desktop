@@ -20,7 +20,8 @@ PanelWindow {
     required property var sshSessionsService
     readonly property var externalDrives: externalDrivesService && externalDrivesService.drives ? externalDrivesService.drives : []
     property bool showBar: true
-    property bool workspaceOnly: false
+    property bool compact: false
+    property bool showCompactClock: false
     property var pinnedWorkspaceIds: [1, 2, 3, 4, 5]
     property string workspaceNumberStyle: "kanji"
     property bool forceOverlay: false
@@ -52,7 +53,7 @@ PanelWindow {
     }
 
     function routeMenuPress(pointX, pointY) {
-        if (workspaceOnly)
+        if (compact)
             return false;
         if (containsBarPoint(dateTimeTrigger, pointX, pointY)) {
             notificationCenterClicked();
@@ -87,7 +88,7 @@ PanelWindow {
     }
 
     function routeMenuHover(pointX, pointY) {
-        if (workspaceOnly)
+        if (compact)
             return false;
         let target = null;
         if (containsBarPoint(dateTimeTrigger, pointX, pointY))
@@ -177,7 +178,7 @@ PanelWindow {
             SystemStats {
                 id: systemStats
 
-                visible: !bar.workspaceOnly
+                visible: !bar.compact
                 platformService: bar.platformService
                 barHeight: Theme.barHeight
                 cpuMenuOpen: bar.cpuStatsOpen
@@ -190,7 +191,8 @@ PanelWindow {
         DateTimeNotificationTrigger {
             id: dateTimeTrigger
 
-            visible: !bar.workspaceOnly
+            visible: !bar.compact || bar.showCompactClock
+            clockOnly: bar.compact
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 top: parent.top
@@ -206,7 +208,7 @@ PanelWindow {
         RowLayout {
             id: rightRow
 
-            visible: !bar.workspaceOnly
+            visible: !bar.compact
             spacing: 0
 
             anchors {

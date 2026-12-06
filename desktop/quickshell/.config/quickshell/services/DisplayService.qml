@@ -27,9 +27,10 @@ Item {
     property var secondaryBars: ({})
     property string secondaryBarDefault: "hidden"
     readonly property string secondaryBarSummary: {
-        const outputs = monitors.filter(monitor => !monitor.disabled && monitor.name !== primary);
-        const visibleBars = outputs.filter(monitor => secondaryBarFor(monitor.name) === "workspaces").length;
-        return visibleBars === 0 ? "hidden" : visibleBars === outputs.length ? "workspaces" : "mixed";
+        const preferences = monitors.filter(monitor => !monitor.disabled && monitor.name !== primary)
+            .map(monitor => secondaryBarFor(monitor.name));
+        const first = preferences[0] || "hidden";
+        return preferences.every(preference => preference === first) ? first : "mixed";
     }
 
     signal workspaceAssignmentsApplied()

@@ -9,6 +9,7 @@ Row {
     required property var notificationStore
     property int barHeight: 34
     property bool menuOpen: false
+    property bool clockOnly: false
     readonly property bool hovered: triggerHover.hovered
     readonly property bool hasNotification: notificationStore.count > 0
     readonly property bool doNotDisturb: notificationStore.dnd
@@ -28,11 +29,12 @@ Row {
         height: Math.min(root.barHeight, Theme.barItemHeight)
         width: pillContent.implicitWidth + 20
         radius: Theme.radiusSmall
-        color: root.hovered || root.menuOpen ? Theme.hoverBg : "transparent"
+        color: !root.clockOnly && (root.hovered || root.menuOpen) ? Theme.hoverBg : "transparent"
 
         HoverHandler {
             id: triggerHover
 
+            enabled: !root.clockOnly
             blocking: false
             cursorShape: Qt.ArrowCursor
         }
@@ -44,6 +46,7 @@ Row {
             spacing: 4
 
             Text {
+                visible: !root.clockOnly
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.doNotDisturb ? "󰂛" : root.hasNotification ? "󰂚" : "󰂜"
                 color: root.doNotDisturb ? Theme.textDisabled : root.hasNotification ? Theme.textPrimary : Theme.textDim
@@ -63,6 +66,7 @@ Row {
         }
 
         MouseArea {
+            enabled: !root.clockOnly
             width: parent.width / 2
             acceptedButtons: Qt.LeftButton | Qt.RightButton
             cursorShape: Qt.ArrowCursor
@@ -82,6 +86,7 @@ Row {
         }
 
         MouseArea {
+            enabled: !root.clockOnly
             width: parent.width / 2
             cursorShape: Qt.ArrowCursor
             onClicked: root.notificationCenterClicked()

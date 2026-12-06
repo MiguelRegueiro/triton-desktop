@@ -885,8 +885,10 @@ ShellRoot {
 
                 targetScreen: modelData
                 compositorService: compositorServiceState
-                showBar: activeScreen || (displayServiceState.mode === "extend" && displayServiceState.secondaryBarFor(modelData.name) === "workspaces")
-                workspaceOnly: !activeScreen
+                readonly property string secondaryBarMode: displayServiceState.secondaryBarFor(modelData.name)
+                showBar: activeScreen || (displayServiceState.mode === "extend" && secondaryBarMode !== "hidden")
+                compact: !activeScreen
+                showCompactClock: secondaryBarMode === "workspaces-clock"
                 workspaceNumberStyle: displayServiceState.workspaceNumberStyle
                 pinnedWorkspaceIds: displayServiceState.workspaceRanges.length > 0 ? displayServiceState.pinnedWorkspaces(modelData.name) : activeScreen ? [1, 2, 3, 4, 5] : []
                 forceOverlay: fullscreenPanelChromeActive

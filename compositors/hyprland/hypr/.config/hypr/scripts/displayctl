@@ -412,7 +412,7 @@ case "${1:-status}" in
     secondary-bar)
         [ "$#" -eq 3 ] || exit 2
         case "$3" in
-            hidden | workspaces) ;;
+            hidden | workspaces | workspaces-clock) ;;
             *) exit 2 ;;
         esac
         if [ "$2" = all ]; then
