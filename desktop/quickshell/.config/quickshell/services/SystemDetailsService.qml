@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell.Io
+import "../theme/Theme.js" as Theme
 
 Item {
     id: root
@@ -27,11 +28,53 @@ Item {
     property int swapPct: 0
     property var topMem: []
     property string lastError: ""
+    property int barCpuPct: -1
+    property real barRamUsedGb: -1
+    property real previousBarCpuTotal: 0
+    property real previousBarCpuIdle: 0
     readonly property bool cpuLoading: cpuProc.running
     readonly property bool ramLoading: ramProc.running
     property var _prevCpuTotals: []
     property var _prevCpuIdles: []
     property bool _cpuCountersReady: false
+
+    Timer {
+        interval: Theme.statsFastInterval
+        running: root.platformService.systemDetailsCommandPath.length > 0
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: barStatsProc.running = true
+    }
+
+    Process {
+        id: barStatsProc
+        command: [root.platformService.systemDetailsCommandPath, "bar"]
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                for (const line of text.split(/\r?\n/)) {
+                    if (line.startsWith("cpu\t")) {
+                        const counters = line.slice(4).trim().split(/\s+/).slice(0, 8).map(Number);
+                        if (counters.length !== 8 || !counters.every(Number.isFinite))
+                            continue;
+                        const total = counters.reduce((sum, counter) => sum + counter, 0);
+                        const idle = counters[3] + counters[4];
+                        const elapsed = total - root.previousBarCpuTotal;
+                        if (root.previousBarCpuTotal > 0 && elapsed > 0) {
+                            const busy = 1 - (idle - root.previousBarCpuIdle) / elapsed;
+                            root.barCpuPct = Math.max(0, Math.min(100, Math.round(100 * busy)));
+                        }
+                        root.previousBarCpuTotal = total;
+                        root.previousBarCpuIdle = idle;
+                    } else if (line.startsWith("ram\t")) {
+                        const used = parseFloat(line.slice(4));
+                        if (Number.isFinite(used))
+                            root.barRamUsedGb = used;
+                    }
+                }
+            }
+        }
+    }
 
     function gib(bytes) {
         const value = Number(bytes);

@@ -1,23 +1,17 @@
 import QtQuick
-import Quickshell.Io
 import "../theme/Theme.js" as Theme
 
 Row {
     id: root
 
-    required property var platformService
+    required property var detailsService
     property int barHeight: 34
     property bool cpuMenuOpen: false
     property bool ramMenuOpen: false
-    property int cpuPct: -1
-    property real ramUsedGb: -1
+    readonly property int cpuPct: detailsService.barCpuPct
+    readonly property real ramUsedGb: detailsService.barRamUsedGb
     property alias cpuTriggerItem: cpuTrigger
     property alias ramTriggerItem: ramTrigger
-    // ── CPU polling ────────────────────────────────────────────
-    // Read platform CPU counters twice to compute the delta.
-    property var _prevIdle: 0
-    property var _prevTotal: 0
-    property bool _cpuCountersReady: false
 
     spacing: 0
 
@@ -42,84 +36,6 @@ Row {
         return false;
     }
 
-    Component.onCompleted: {
-        if (root.platformService.systemDetailsCommandPath.length > 0) {
-            cpuProc.running = true;
-            ramProc.running = true;
-        }
-    }
-
-    Timer {
-        interval: Theme.statsFastInterval
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: if (root.platformService.systemDetailsCommandPath.length > 0) cpuProc.running = true
-    }
-
-    Process {
-        id: cpuProc
-
-        command: [root.platformService.systemDetailsCommandPath, "bar"]
-
-        stdout: StdioCollector {
-            id: cpuOut
-
-            onStreamFinished: {
-                var cpuLine = cpuOut.text.split(/\r?\n/).find((line) => line.startsWith("cpu\t")) || "";
-                var parts = cpuLine.slice(4).trim().split(/\s+/);
-                if (parts.length < 8)
-                    return ;
-
-                var user = parseInt(parts[0]);
-                var nice = parseInt(parts[1]);
-                var sys = parseInt(parts[2]);
-                var idle = parseInt(parts[3]);
-                var iowait = parseInt(parts[4]);
-                var irq = parseInt(parts[5]);
-                var softirq = parseInt(parts[6]);
-                var steal = parseInt(parts[7]);
-                var total = user + nice + sys + idle + iowait + irq + softirq + steal;
-                var dTotal = total - root._prevTotal;
-                var idleAll = idle + iowait;
-                var dIdle = idleAll - root._prevIdle;
-                if (root._cpuCountersReady && dTotal > 0)
-                    root.cpuPct = Math.round(100 * (dTotal - dIdle) / dTotal);
-
-                root._prevTotal = total;
-                root._prevIdle = idleAll;
-                root._cpuCountersReady = true;
-            }
-        }
-
-    }
-    // ── RAM polling ────────────────────────────────────────────
-    Timer {
-        interval: Theme.statsSlowInterval
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: if (root.platformService.systemDetailsCommandPath.length > 0) ramProc.running = true
-    }
-
-    Process {
-        id: ramProc
-
-        command: [root.platformService.systemDetailsCommandPath, "bar"]
-
-        stdout: StdioCollector {
-            id: ramOut
-
-            onStreamFinished: {
-                var ramLine = ramOut.text.split(/\r?\n/).find((line) => line.startsWith("ram\t")) || "";
-                var val = parseFloat(ramLine.slice(4).trim());
-                if (!isNaN(val))
-                    root.ramUsedGb = val;
-
-            }
-        }
-
-    }
     // ── CPU display ────────────────────────────────────────────
     Rectangle {
         id: cpuTrigger

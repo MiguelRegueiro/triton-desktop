@@ -31,9 +31,9 @@ FloatingWindow {
     screen: targetScreen
     visible: open
     title: "Triton Settings"
-    implicitWidth: 1060
-    implicitHeight: 720
-    minimumSize: Qt.size(900, 650)
+    implicitWidth: targetScreen ? Math.min(1240, Math.floor(targetScreen.width * 0.95)) : 1240
+    implicitHeight: targetScreen ? Math.min(880, Math.floor(targetScreen.height * 0.90)) : 880
+    minimumSize: Qt.size(Math.min(900, implicitWidth), Math.min(650, implicitHeight))
     color: "transparent"
 
     onClosed: closeRequested()

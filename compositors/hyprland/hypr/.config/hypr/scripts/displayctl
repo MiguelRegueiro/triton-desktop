@@ -18,6 +18,31 @@ state() {
     fi
 }
 
+update_secondary_bar_state() {
+    local update="$1" next
+    shift
+    # Older profiles store the clock in the visibility preset. Preserve it
+    # before replacing the preset or writing the first individual item.
+    next="$(state | jq -e "$@" '
+        def visibility: if . == "workspaces" or . == "workspaces-clock" then "shown" else . end;
+        if has("secondaryBarClockDefault") then .
+        else
+            .secondaryBarClockDefault = (.secondaryBarDefault == "workspaces-clock") |
+            reduce (((.secondaryBars // {}) + (.secondaryBarItems // {})) | keys[]) as $output (.;
+                if (.secondaryBarItems[$output] // {} | has("clock")) then .
+                else
+                    .secondaryBarItems[$output].clock = (
+                        (.secondaryBars[$output] // .secondaryBarDefault) == "workspaces-clock"
+                        or .secondaryBarItems[$output].notifications == true
+                    )
+                end
+            ) |
+            .secondaryBarDefault = ((.secondaryBarDefault // "hidden") | visibility) |
+            .secondaryBars |= ((. // {}) | map_values(visibility))
+        end | '"$update")" || return
+    save_state <<<"$next"
+}
+
 save_state() {
     install -d -m 700 "$state_dir"
     local temporary
@@ -328,6 +353,8 @@ status() {
           workspaceRanges: $ranges, workspaceAssignments: ($config.workspaceAssignments // []),
           secondaryBars: ($config.secondaryBars // {}),
           secondaryBarDefault: ($config.secondaryBarDefault // "hidden"),
+          secondaryBarClockDefault: $config.secondaryBarClockDefault,
+          secondaryBarItems: ($config.secondaryBarItems // {}),
           workspaceNumberStyle: ($config.workspaceNumberStyle // "kanji"), monitors: $monitors}'
 }
 
@@ -418,18 +445,35 @@ case "${1:-status}" in
     secondary-bar)
         [ "$#" -eq 3 ] || exit 2
         case "$3" in
-            hidden | workspaces | workspaces-clock) ;;
+            hidden | shown) ;;
             *) exit 2 ;;
         esac
         if [ "$2" = all ]; then
-            state | jq --arg preference "$3" '.secondaryBarDefault = $preference | .secondaryBars = {}' | save_state
+            update_secondary_bar_state '.secondaryBarDefault = $preference | .secondaryBars = {}' --arg preference "$3"
             exit
         fi
         if ! monitors | jq -e --arg output "$2" 'any(.[]; .name == $output and .disabled != true)' >/dev/null; then
             printf '%s\n' 'Display is not connected.' >&2
             exit 2
         fi
-        state | jq --arg output "$2" --arg preference "$3" '.secondaryBars[$output] = $preference' | save_state
+        update_secondary_bar_state '.secondaryBars[$output] = $preference' --arg output "$2" --arg preference "$3"
+        ;;
+    secondary-bar-item)
+        [ "$#" -eq 4 ] || exit 2
+        case "$3" in
+            workspaces | clock | performance | language | tray | notifications | tts | drives | ssh | clipboard | quickSettings) ;;
+            *) exit 2 ;;
+        esac
+        case "$4" in
+            true | false) ;;
+            *) exit 2 ;;
+        esac
+        if ! monitors | jq -e --arg output "$2" 'any(.[]; .name == $output and .disabled != true)' >/dev/null; then
+            printf '%s\n' 'Display is not connected.' >&2
+            exit 2
+        fi
+        update_secondary_bar_state '.secondaryBarItems[$output][$item] = $enabled' \
+            --arg output "$2" --arg item "$3" --argjson enabled "$4"
         ;;
     mode)
         case "${2:-}" in
@@ -555,7 +599,7 @@ case "${1:-status}" in
         esac
         ;;
     *)
-        printf 'Usage: %s [status|apply|restore|route-workspaces|workspace-assignments|workspace-number-style|secondary-bar|mode|primary|transform|output-mode|scale|layout|reset-layout|dpms]\n' "$0" >&2
+        printf 'Usage: %s [status|apply|restore|route-workspaces|workspace-assignments|workspace-number-style|secondary-bar|secondary-bar-item|mode|primary|transform|output-mode|scale|layout|reset-layout|dpms]\n' "$0" >&2
         exit 2
         ;;
 esac

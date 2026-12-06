@@ -14,14 +14,16 @@ PanelWindow {
     required property var batteryService
     required property var brightnessService
     required property var networkService
-    required property var platformService
+    required property var systemDetailsService
     required property var inputService
     required property var externalDrivesService
     required property var sshSessionsService
     readonly property var externalDrives: externalDrivesService && externalDrivesService.drives ? externalDrivesService.drives : []
     property bool showBar: true
     property bool compact: false
-    property bool showCompactClock: false
+    property var secondaryItems: ({})
+    readonly property bool notificationsEnabled: showsItem("notifications")
+
     property var pinnedWorkspaceIds: [1, 2, 3, 4, 5]
     property string workspaceNumberStyle: "kanji"
     property bool forceOverlay: false
@@ -47,15 +49,21 @@ PanelWindow {
     signal quickSettingsHoveredChanged(bool hovered)
     signal notificationCenterHoveredChanged(bool hovered)
 
+    function showsItem(key) {
+        return !compact || secondaryItems[key] === true;
+    }
+
     function containsBarPoint(item, pointX, pointY) {
+        if (!item.visible)
+            return false;
         const localPoint = item.mapFromItem(barContent, pointX, pointY);
         return localPoint.x >= 0 && localPoint.x < item.width && localPoint.y >= 0 && localPoint.y < item.height;
     }
 
     function routeMenuPress(pointX, pointY) {
-        if (compact)
+        if (!showBar)
             return false;
-        if (containsBarPoint(dateTimeTrigger, pointX, pointY)) {
+        if (notificationsEnabled && containsBarPoint(dateTimeTrigger, pointX, pointY)) {
             notificationCenterClicked();
             return true;
         }
@@ -88,10 +96,10 @@ PanelWindow {
     }
 
     function routeMenuHover(pointX, pointY) {
-        if (compact)
+        if (!showBar)
             return false;
         let target = null;
-        if (containsBarPoint(dateTimeTrigger, pointX, pointY))
+        if (notificationsEnabled && containsBarPoint(dateTimeTrigger, pointX, pointY))
             target = dateTimeTrigger;
         else if (containsBarPoint(quickSettingsTrigger, pointX, pointY))
             target = quickSettingsTrigger;
@@ -167,6 +175,7 @@ PanelWindow {
             }
 
             WorkspaceStrip {
+                visible: bar.showsItem("workspaces")
                 compositorService: bar.compositorService
                 targetScreen: bar.targetScreen
                 screenName: bar.targetScreen ? bar.targetScreen.name : ""
@@ -178,8 +187,8 @@ PanelWindow {
             SystemStats {
                 id: systemStats
 
-                visible: !bar.compact
-                platformService: bar.platformService
+                visible: bar.showsItem("performance")
+                detailsService: bar.systemDetailsService
                 barHeight: Theme.barHeight
                 cpuMenuOpen: bar.cpuStatsOpen
                 ramMenuOpen: bar.ramStatsOpen
@@ -191,8 +200,9 @@ PanelWindow {
         DateTimeNotificationTrigger {
             id: dateTimeTrigger
 
-            visible: !bar.compact || bar.showCompactClock
-            clockOnly: bar.compact
+            visible: bar.notificationsEnabled || showClock
+            showClock: bar.showsItem("clock")
+            showNotifications: bar.notificationsEnabled
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 top: parent.top
@@ -208,7 +218,6 @@ PanelWindow {
         RowLayout {
             id: rightRow
 
-            visible: !bar.compact
             spacing: 0
 
             anchors {
@@ -218,6 +227,8 @@ PanelWindow {
 
             BarIconButton {
                 id: ttsTrigger
+
+                visible: bar.showsItem("tts")
 
                 Layout.alignment: Qt.AlignVCenter
                 barHeight: Theme.barHeight
@@ -229,6 +240,8 @@ PanelWindow {
 
             ExternalDriveButton {
                 id: externalDrivesTrigger
+
+                visible: bar.showsItem("drives")
 
                 Layout.alignment: Qt.AlignVCenter
                 barHeight: Theme.barHeight
@@ -242,6 +255,8 @@ PanelWindow {
 
             SshSessionsButton {
                 id: sshSessionsTrigger
+
+                visible: bar.showsItem("ssh")
 
                 Layout.alignment: Qt.AlignVCenter
                 barHeight: Theme.barHeight
@@ -257,6 +272,8 @@ PanelWindow {
             BarIconButton {
                 id: clipboardTrigger
 
+                visible: bar.showsItem("clipboard")
+
                 Layout.alignment: Qt.AlignVCenter
                 barHeight: Theme.barHeight
                 iconText: "󰅌"
@@ -265,11 +282,13 @@ PanelWindow {
             }
 
             SystemTrayItems {
+                visible: bar.showsItem("tray")
                 Layout.alignment: Qt.AlignVCenter
                 barHeight: Theme.barHeight
             }
 
             InputLanguageIndicator {
+                visible: bar.showsItem("language")
                 Layout.alignment: Qt.AlignVCenter
                 barHeight: Theme.barHeight
                 inputService: bar.inputService
@@ -277,6 +296,8 @@ PanelWindow {
 
             QuickSettingsTrigger {
                 id: quickSettingsTrigger
+
+                visible: bar.showsItem("quickSettings")
 
                 Layout.alignment: Qt.AlignVCenter
                 barHeight: Theme.barHeight

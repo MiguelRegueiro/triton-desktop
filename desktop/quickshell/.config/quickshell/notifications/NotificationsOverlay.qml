@@ -9,7 +9,7 @@ PanelWindow {
 
     required property var targetScreen
     required property var notificationStore
-    property bool showLayer: true
+    property bool showToasts: true
     property bool notificationCenterVisible: false
     property bool dismissOnOutsideClick: false
     property bool quickSettingsVisible: false
@@ -39,7 +39,8 @@ PanelWindow {
     // Keep the layer mapped for the panel's exit transition.  Closing the
     // controller flips notificationCenterVisible immediately, while the
     // panel itself still needs a frame or two to animate reveal back to 0.
-    visible: root.dismissOnOutsideClick || showLayer && (root.notificationCenterVisible || notificationCenter.reveal > 0.001 || root.notificationStore.popups.length > 0)
+    visible: root.dismissOnOutsideClick || root.notificationCenterVisible || notificationCenter.reveal > 0.001
+        || (root.showToasts && root.notificationStore.popups.length > 0)
     exclusiveZone: 0
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
     WlrLayershell.layer: (root.forceOverlay || root.dismissOnOutsideClick) ? WlrLayer.Overlay : WlrLayer.Top
@@ -116,7 +117,7 @@ PanelWindow {
     Column {
         id: toastStack
 
-        visible: showLayer && !root.notificationCenterVisible && root.notificationStore.popups.length > 0
+        visible: root.showToasts && !root.notificationCenterVisible && root.notificationStore.popups.length > 0
         x: root.toastX
         y: Theme.barHeight + Theme.borderSize + 12
         width: Theme.toastWidth

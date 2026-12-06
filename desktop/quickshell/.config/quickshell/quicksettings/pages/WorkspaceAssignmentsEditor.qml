@@ -106,7 +106,7 @@ ColumnLayout {
 
             Text {
                 Layout.fillWidth: true
-                text: "Workspace assignments"
+                text: "Workspaces by display"
                 color: Theme.textPrimary
                 font.family: Theme.fontUi
                 font.pixelSize: 13
@@ -114,7 +114,7 @@ ColumnLayout {
             ActionButton {
                 enabled: !root.displayService.busy && root.displayService.workspaceRanges.length > 1
                 text: "Edit"
-                Accessible.name: "Edit workspace assignments"
+                Accessible.name: "Edit workspaces by display"
                 onClicked: root.openEditor()
             }
         }
@@ -127,7 +127,7 @@ ColumnLayout {
 
         Text {
             Layout.fillWidth: true
-            text: "Workspace assignments"
+            text: "Workspaces by display"
             color: Theme.settingsSectionHeading.color
             font.family: Theme.settingsSectionHeading.fontFamily
             font.pixelSize: Theme.settingsSectionHeading.fontPixelSize

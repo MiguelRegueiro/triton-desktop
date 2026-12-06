@@ -14,13 +14,14 @@ Rectangle {
     property string currentValue: ""
     property bool busy: false
     property bool openBelow: false
+    property bool embedded: false
     signal chosen(string value)
 
     Layout.fillWidth: true
     Layout.preferredHeight: 56
-    color: QS.cardBg
+    color: embedded ? "transparent" : QS.cardBg
     radius: 16
-    border.width: 1
+    border.width: embedded ? 0 : 1
     border.color: QS.cardBorder
 
     onVisibleChanged: if (!visible) menu.close()
@@ -50,8 +51,10 @@ Rectangle {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: parent.width - 48
+                anchors.left: parent.left
+                anchors.leftMargin: 12
+                anchors.right: chevron.left
+                anchors.rightMargin: 8
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
                 text: root.valueText
@@ -61,6 +64,7 @@ Rectangle {
                 font.weight: Font.Medium
             }
             Canvas {
+                id: chevron
                 anchors.right: parent.right
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter

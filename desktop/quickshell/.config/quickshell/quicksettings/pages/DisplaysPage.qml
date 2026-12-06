@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls.Basic as Controls
 import "../../theme/Theme.js" as Theme
 import "../../theme" as ThemePrefs
 import "../QuickSettingsStyle.js" as QS
@@ -19,10 +20,32 @@ Item {
     property var pendingPositions: null
     readonly property var selectedMonitor: displayService.monitors.find(m => m.name === (selectedOutput || displayService.primary)) || displayService.monitors[0] || null
     readonly property bool selectedIsPrimary: selectedMonitor !== null && selectedMonitor.name === displayService.primary
+    readonly property bool selectedHasSecondaryBar: selectedMonitor !== null && !selectedMonitor.disabled && !selectedIsPrimary
+        && displayService.mode === "extend" && displayService.displayCount > 1
+    readonly property bool selectedBarVisible: selectedHasSecondaryBar
+        && displayService.secondaryBarFor(selectedMonitor.name) !== "hidden"
+    property bool editingBarItems: false
+    onSelectedBarVisibleChanged: {
+        if (!selectedBarVisible)
+            editingBarItems = false;
+    }
+    onSelectedOutputChanged: editingBarItems = false
     readonly property var secondaryBarOptions: [
         { label: "Hidden", value: "hidden" },
-        { label: "Workspaces only", value: "workspaces" },
-        { label: "Workspaces and clock", value: "workspaces-clock" }
+        { label: "Shown", value: "shown" }
+    ]
+    readonly property var secondaryBarItems: [
+        { label: "Workspaces", key: "workspaces" },
+        { label: "Clock", key: "clock" },
+        { label: "Performance (CPU and RAM)", key: "performance" },
+        { label: "Input language", key: "language" },
+        { label: "System tray", key: "tray" },
+        { label: "Notification center", key: "notifications" },
+        { label: "Quick Settings", key: "quickSettings" },
+        { label: "Clipboard", key: "clipboard" },
+        { label: "External drives", key: "drives" },
+        { label: "SSH sessions", key: "ssh" },
+        { label: "Text to speech", key: "tts" }
     ]
     readonly property real layoutMinX: displayService.monitors.length > 0 ? Math.min.apply(null, displayService.monitors.map(monitor => monitorX(monitor))) : 0
     readonly property real layoutMinY: displayService.monitors.length > 0 ? Math.min.apply(null, displayService.monitors.map(monitor => monitorY(monitor))) : 0
@@ -645,41 +668,6 @@ Item {
                 }
             }
         }
-        GridLayout {
-            Layout.fillWidth: true
-            visible: root.showAdvanced
-            columns: width >= 700 ? 2 : 1
-            columnSpacing: 8
-            rowSpacing: 8
-
-            DisplayOptionRow {
-                readonly property string preference: root.displayService.secondaryBarSummary
-                label: "Secondary top bars"
-                valueText: root.secondaryBarLabel(preference)
-                options: root.secondaryBarOptions
-                currentValue: preference
-                busy: root.displayService.busy
-                visible: root.displayService.mode === "extend" && root.displayService.displayCount > 1
-                onChosen: value => root.displayService.setSecondaryBar("all", value)
-            }
-            DisplayOptionRow {
-                label: "Workspace numbers"
-                currentValue: root.displayService.workspaceNumberStyle
-                options: [
-                    { label: "Arabic (1, 2, 3)", value: "arabic" },
-                    { label: "Kanji (一、二、三)", value: "kanji" },
-                    { label: "Kanji 1–9, Arabic 10+", value: "mixed" }
-                ]
-                valueText: options.find(option => option.value === currentValue)?.label || "Kanji (一、二、三)"
-                busy: root.displayService.busy
-                onChosen: value => root.displayService.setWorkspaceNumberStyle(value)
-            }
-        }
-        WorkspaceAssignmentsEditor {
-            Layout.fillWidth: true
-            visible: root.showAdvanced && root.displayService.mode === "extend" && root.displayService.displayCount > 1
-            displayService: root.displayService
-        }
         RowLayout {
             Layout.fillWidth: true
             Layout.preferredHeight: 36
@@ -688,7 +676,14 @@ Item {
 
             Text {
                 Layout.fillWidth: true
-                text: "Selected display"
+                elide: Text.ElideRight
+                text: {
+                    const monitor = root.selectedMonitor;
+                    if (!monitor)
+                        return "";
+                    const name = monitor.name.startsWith("eDP-") ? "Built-in display" : monitor.model || monitor.name;
+                    return "Selected display · " + name;
+                }
                 color: Theme.settingsSectionHeading.color
                 font.family: Theme.settingsSectionHeading.fontFamily
                 font.pixelSize: Theme.settingsSectionHeading.fontPixelSize
@@ -714,6 +709,156 @@ Item {
                     enabled: parent.visible && root.selectedMonitor !== null && !root.displayService.busy
                     cursorShape: Qt.PointingHandCursor
                     onClicked: root.displayService.setPrimary(root.selectedMonitor.name)
+                }
+            }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: barCardContent.implicitHeight
+            visible: root.showAdvanced && root.selectedHasSecondaryBar
+            radius: 16
+            color: QS.cardBg
+            border.width: 1
+            border.color: QS.cardBorder
+
+            ColumnLayout {
+                id: barCardContent
+                anchors.fill: parent
+                spacing: 8
+
+                GridLayout {
+                    id: barCardHeader
+                    Layout.fillWidth: true
+                    columns: width >= 700 && root.selectedBarVisible ? 2 : 1
+                    uniformCellWidths: true
+                    columnSpacing: 8
+                    rowSpacing: 0
+
+                    DisplayOptionRow {
+                        readonly property string preference: root.selectedMonitor ? root.displayService.secondaryBarFor(root.selectedMonitor.name) : "hidden"
+                        label: "Top bar"
+                        embedded: true
+                        valueText: root.secondaryBarLabel(preference)
+                        options: root.secondaryBarOptions
+                        currentValue: preference
+                        busy: root.displayService.busy
+                        onChosen: value => root.displayService.setSecondaryBar(root.selectedMonitor.name, value)
+                    }
+                    Controls.Button {
+                        id: barItemsButton
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 38
+                        Layout.leftMargin: 10
+                        Layout.rightMargin: 10
+                        Layout.bottomMargin: barCardHeader.columns === 1 ? 10 : 0
+                        visible: root.selectedBarVisible
+                        leftPadding: 14
+                        rightPadding: 14
+                        hoverEnabled: true
+                        text: "Top bar items"
+                        Accessible.description: root.editingBarItems ? "Collapse top bar items" : "Expand top bar items"
+                        onClicked: root.editingBarItems = !root.editingBarItems
+
+                        background: Rectangle {
+                            radius: 10
+                            color: barItemsButton.hovered || root.editingBarItems ? QS.chipBgHover : QS.chipBg
+                            border.width: 1
+                            border.color: barItemsButton.visualFocus ? ThemePrefs.AccentService.accent : QS.chipBorder
+                        }
+                        contentItem: RowLayout {
+                            Text {
+                                Layout.fillWidth: true
+                                text: barItemsButton.text
+                                color: Theme.textPrimary
+                                font.family: Theme.fontUi
+                                font.pixelSize: 13
+                            }
+                            Text {
+                                text: root.editingBarItems ? "󰅃" : "󰅀"
+                                color: Theme.textDim
+                                font.family: Theme.fontIcons
+                                font.pixelSize: 14
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.preferredHeight: 1
+                    visible: root.selectedBarVisible && root.editingBarItems
+                    color: QS.cardBorder
+                }
+
+                GridLayout {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 14
+                    Layout.rightMargin: 14
+                    Layout.topMargin: 2
+                    Layout.bottomMargin: 14
+                    visible: root.selectedBarVisible && root.editingBarItems
+                    columns: width >= 620 ? 3 : width >= 400 ? 2 : 1
+                    columnSpacing: 8
+                    rowSpacing: 8
+
+                    Repeater {
+                        model: root.secondaryBarItems
+
+                        delegate: Controls.CheckBox {
+                            id: barItemToggle
+                            required property var modelData
+                            readonly property var items: root.selectedMonitor
+                                ? root.displayService.secondaryBarItemsFor(root.selectedMonitor.name) : ({})
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 1
+                            implicitHeight: 34
+                            leftPadding: 10
+                            rightPadding: 10
+                            hoverEnabled: true
+                            text: modelData.label
+                            font.family: Theme.fontUi
+                            font.pixelSize: 13
+                            enabled: !root.displayService.busy
+                            checked: items[modelData.key] === true
+                            nextCheckState: function() {
+                                root.displayService.setSecondaryBarItem(root.selectedMonitor.name, modelData.key, !checked);
+                                return checkState;
+                            }
+                            background: Rectangle {
+                                radius: 8
+                                color: barItemToggle.hovered ? QS.chipBgHover : QS.chipBg
+                            }
+                            contentItem: Text {
+                                text: barItemToggle.text
+                                font: barItemToggle.font
+                                color: Theme.textPrimary
+                                elide: Text.ElideRight
+                                verticalAlignment: Text.AlignVCenter
+                                leftPadding: barItemToggle.indicator.width + barItemToggle.spacing
+                            }
+                            indicator: Rectangle {
+                                implicitWidth: 18
+                                implicitHeight: 18
+                                x: barItemToggle.leftPadding
+                                y: Math.round((barItemToggle.height - height) / 2)
+                                radius: 5
+                                color: barItemToggle.checked ? ThemePrefs.AccentService.tileActiveBg : QS.cardBg
+                                border.width: 1
+                                border.color: barItemToggle.visualFocus ? ThemePrefs.AccentService.accent : QS.cardBorder
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    visible: barItemToggle.checked
+                                    text: "✓"
+                                    color: Theme.textPrimary
+                                    font.family: Theme.fontUi
+                                    font.pixelSize: 12
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -761,17 +906,59 @@ Item {
                 visible: root.showAdvanced && root.selectedMonitor !== null
                 onChosen: scale => root.displayService.setScale(root.selectedMonitor.name, scale)
             }
+        }
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.topMargin: 8
+            Layout.preferredHeight: 1
+            visible: root.showAdvanced && root.selectedMonitor !== null
+            color: QS.cardBorder
+        }
+        Text {
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            Layout.bottomMargin: 4
+            visible: root.showAdvanced
+            text: "Shared display settings"
+            color: Theme.settingsSectionHeading.color
+            font.family: Theme.settingsSectionHeading.fontFamily
+            font.pixelSize: Theme.settingsSectionHeading.fontPixelSize
+            font.weight: Theme.settingsSectionHeading.fontWeight
+        }
+        GridLayout {
+            Layout.fillWidth: true
+            visible: root.showAdvanced
+            columns: width >= 700 ? 2 : 1
+            columnSpacing: 8
+            rowSpacing: 8
+
             DisplayOptionRow {
-                readonly property string preference: root.selectedMonitor ? root.displayService.secondaryBarFor(root.selectedMonitor.name) : "hidden"
-                label: "Top bar"
+                readonly property string preference: root.displayService.secondaryBarSummary
+                label: "Secondary top bars"
                 valueText: root.secondaryBarLabel(preference)
                 options: root.secondaryBarOptions
                 currentValue: preference
                 busy: root.displayService.busy
-                visible: root.showAdvanced && root.selectedMonitor !== null && root.displayService.mode === "extend"
-                    && root.displayService.displayCount > 1 && !root.selectedIsPrimary
-                onChosen: value => root.displayService.setSecondaryBar(root.selectedMonitor.name, value)
+                visible: root.displayService.mode === "extend" && root.displayService.displayCount > 1
+                onChosen: value => root.displayService.setSecondaryBar("all", value)
             }
+            DisplayOptionRow {
+                label: "Workspace numbers"
+                currentValue: root.displayService.workspaceNumberStyle
+                options: [
+                    { label: "Arabic (1, 2, 3)", value: "arabic" },
+                    { label: "Kanji (一、二、三)", value: "kanji" },
+                    { label: "Kanji 1–9, Arabic 10+", value: "mixed" }
+                ]
+                valueText: options.find(option => option.value === currentValue)?.label || "Kanji (一、二、三)"
+                busy: root.displayService.busy
+                onChosen: value => root.displayService.setWorkspaceNumberStyle(value)
+            }
+        }
+        WorkspaceAssignmentsEditor {
+            Layout.fillWidth: true
+            visible: root.showAdvanced && root.displayService.mode === "extend" && root.displayService.displayCount > 1
+            displayService: root.displayService
         }
         Text {
             Layout.fillWidth: true

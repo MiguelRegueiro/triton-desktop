@@ -25,7 +25,9 @@ Item {
     property var workspaceAssignments: []
     property string workspaceNumberStyle: "kanji"
     property var secondaryBars: ({})
+    property var secondaryBarItems: ({})
     property string secondaryBarDefault: "hidden"
+    property var secondaryBarClockDefault: null
     readonly property string secondaryBarSummary: {
         const preferences = monitors.filter(monitor => !monitor.disabled && monitor.name !== primary)
             .map(monitor => secondaryBarFor(monitor.name));
@@ -76,7 +78,16 @@ Item {
         run("secondary-bar", output, preference);
     }
     function secondaryBarFor(output) {
-        return secondaryBars[output] || secondaryBarDefault;
+        return (secondaryBars[output] || secondaryBarDefault) === "hidden" ? "hidden" : "shown";
+    }
+    function secondaryBarItemsFor(output) {
+        const items = secondaryBarItems[output] || {};
+        const legacyMode = secondaryBars[output] || secondaryBarDefault;
+        const clock = secondaryBarClockDefault ?? (legacyMode === "workspaces-clock" || items.notifications === true);
+        return Object.assign({ workspaces: true, clock: clock }, items);
+    }
+    function setSecondaryBarItem(output, item, enabled) {
+        run("secondary-bar-item", output, item, String(enabled));
     }
     function run() {
         if (commandPath.length === 0 || arguments.length === 0 || actionProc.running)
@@ -126,7 +137,9 @@ Item {
                     root.workspaceAssignments = state.workspaceAssignments || [];
                     root.workspaceNumberStyle = state.workspaceNumberStyle || "kanji";
                     root.secondaryBars = state.secondaryBars || {};
+                    root.secondaryBarItems = state.secondaryBarItems || {};
                     root.secondaryBarDefault = state.secondaryBarDefault || "hidden";
+                    root.secondaryBarClockDefault = state.secondaryBarClockDefault ?? null;
                     root.monitors = nextMonitors;
                     if (root.configured && previousOutputs.length > 0 && previousOutputs !== nextOutputs)
                         root.topologyChanged = true;

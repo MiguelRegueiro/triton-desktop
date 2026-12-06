@@ -37,6 +37,19 @@ ShellRoot {
     function isShellScreen(screen) {
         return screen && screen.name === shellScreenName;
     }
+    property string barMenuScreenName: ""
+
+    function isBarMenuScreen(screen) {
+        const name = barMenuScreenName;
+        return screen && (name && Quickshell.screens.some(output => output.name === name)
+            ? screen.name === name : isShellScreen(screen));
+    }
+
+    function showsBar(screen) {
+        return screen && (isShellScreen(screen) || (displayServiceState.mode === "extend"
+            && displayServiceState.secondaryBarFor(screen.name) !== "hidden"));
+    }
+
     readonly property bool quickSettingsVisible: qsController.open
     readonly property bool notificationCenterVisible: ncController.open
     property bool clipboardVisible: false
@@ -58,7 +71,9 @@ ShellRoot {
     property bool ramStatsMenuVisible: false
     property bool sshSessionsMenuVisible: false
     property bool ttsMenuVisible: false
-    readonly property bool panelChromeRequested: launcherRequested || clipboardRequested || quickSettingsVisible || notificationCenterVisible || externalDrivesMenuVisible || cpuStatsMenuVisible || ramStatsMenuVisible || sshSessionsMenuVisible || ttsMenuVisible
+    readonly property bool barMenuRequested: quickSettingsVisible || notificationCenterVisible || externalDrivesMenuVisible
+        || cpuStatsMenuVisible || ramStatsMenuVisible || sshSessionsMenuVisible || ttsMenuVisible
+    readonly property bool panelChromeRequested: launcherRequested || clipboardRequested || barMenuRequested
     property bool powerMenuVisible: false
     property string powerMenuMode: "menu"
     property string powerMenuAction: ""
@@ -228,11 +243,11 @@ ShellRoot {
         wallpaperPickerVisible = !shouldClose;
     }
 
-    function openClipboard() {
+    function openClipboard(screen) {
         if (powerMenuVisible)
             return;
 
-        clipboardTargetMonitor = compositorServiceState.focusedMonitor;
+        clipboardTargetMonitor = screen ? compositorServiceState.monitorFor(screen) : compositorServiceState.focusedMonitor;
         closeExternalDrivesMenu();
         closeCpuStatsMenu();
         closeRamStatsMenu();
@@ -247,14 +262,17 @@ ShellRoot {
         clipboardOpenTimer.restart();
     }
 
-    function toggleClipboard() {
+    function toggleClipboard(screen) {
         if (powerMenuVisible)
             return;
 
-        if (clipboardVisible || clipboardOpening)
+        const sameScreen = !screen || (clipboardTargetMonitor
+            ? compositorServiceState.sameMonitor(compositorServiceState.monitorFor(screen), clipboardTargetMonitor)
+            : isShellScreen(screen));
+        if (clipboardRequested && sameScreen)
             closeClipboard();
         else
-            openClipboard();
+            openClipboard(screen);
     }
 
     function openLauncher() {
@@ -305,8 +323,8 @@ ShellRoot {
         ttsMenuVisible = false;
     }
 
-    function toggleTtsMenu() {
-        if (ttsMenuVisible) {
+    function toggleTtsMenu(screen) {
+        if (ttsMenuVisible && isBarMenuScreen(screen)) {
             closeTtsMenu();
             return;
         }
@@ -320,14 +338,15 @@ ShellRoot {
         ncController.pinned = false;
         qsController.closeImmediately();
         ncController.closeImmediately();
+        barMenuScreenName = screen.name;
         ttsMenuVisible = true;
     }
 
-    function toggleExternalDrivesMenu() {
+    function toggleExternalDrivesMenu(screen) {
         if (powerMenuVisible)
             return;
 
-        if (externalDrivesMenuVisible) {
+        if (externalDrivesMenuVisible && isBarMenuScreen(screen)) {
             closeExternalDrivesMenu();
             return;
         }
@@ -343,14 +362,15 @@ ShellRoot {
         qsController.closeImmediately();
         ncController.closeImmediately();
         externalDrivesServiceState.refresh();
+        barMenuScreenName = screen.name;
         externalDrivesMenuVisible = true;
     }
 
-    function toggleCpuStatsMenu() {
+    function toggleCpuStatsMenu(screen) {
         if (powerMenuVisible)
             return;
 
-        if (cpuStatsMenuVisible) {
+        if (cpuStatsMenuVisible && isBarMenuScreen(screen)) {
             closeCpuStatsMenu();
             return;
         }
@@ -365,14 +385,15 @@ ShellRoot {
         qsController.closeImmediately();
         ncController.closeImmediately();
         systemDetailsServiceState.refreshCpu();
+        barMenuScreenName = screen.name;
         cpuStatsMenuVisible = true;
     }
 
-    function toggleRamStatsMenu() {
+    function toggleRamStatsMenu(screen) {
         if (powerMenuVisible)
             return;
 
-        if (ramStatsMenuVisible) {
+        if (ramStatsMenuVisible && isBarMenuScreen(screen)) {
             closeRamStatsMenu();
             return;
         }
@@ -387,14 +408,15 @@ ShellRoot {
         qsController.closeImmediately();
         ncController.closeImmediately();
         systemDetailsServiceState.refreshRam();
+        barMenuScreenName = screen.name;
         ramStatsMenuVisible = true;
     }
 
-    function toggleSshSessionsMenu() {
+    function toggleSshSessionsMenu(screen) {
         if (powerMenuVisible)
             return;
 
-        if (sshSessionsMenuVisible) {
+        if (sshSessionsMenuVisible && isBarMenuScreen(screen)) {
             closeSshSessionsMenu();
             return;
         }
@@ -409,14 +431,15 @@ ShellRoot {
         qsController.closeImmediately();
         ncController.closeImmediately();
         sshSessionsServiceState.refresh();
+        barMenuScreenName = screen.name;
         sshSessionsMenuVisible = true;
     }
 
-    function toggleQuickSettings() {
+    function toggleQuickSettings(screen) {
         if (powerMenuVisible)
             return;
 
-        const shouldClose = qsController.open;
+        const shouldClose = qsController.open && (!screen || isBarMenuScreen(screen));
         closeExternalDrivesMenu();
         closeCpuStatsMenu();
         closeRamStatsMenu();
@@ -428,6 +451,7 @@ ShellRoot {
         if (shouldClose) {
             qsController.closeImmediately();
         } else {
+            barMenuScreenName = screen ? screen.name : shellScreenName;
             qsController.pinned = true;
             qsController.syncVisibility(false);
         }
@@ -449,11 +473,11 @@ ShellRoot {
         settingsVisible = false;
     }
 
-    function toggleNotificationCenter() {
+    function toggleNotificationCenter(screen) {
         if (powerMenuVisible)
             return;
 
-        const shouldClose = ncController.open;
+        const shouldClose = ncController.open && (!screen || isBarMenuScreen(screen));
         closeExternalDrivesMenu();
         closeCpuStatsMenu();
         closeRamStatsMenu();
@@ -465,6 +489,7 @@ ShellRoot {
         if (shouldClose) {
             ncController.closeImmediately();
         } else {
+            barMenuScreenName = screen ? screen.name : shellScreenName;
             ncController.pinned = true;
             ncController.syncVisibility(false);
         }
@@ -879,45 +904,49 @@ ShellRoot {
             Bar.BarWindow {
                 required property var modelData
                 readonly property bool activeScreen: root.isShellScreen(modelData)
+                readonly property bool menuScreen: root.isBarMenuScreen(modelData)
                 readonly property var compositorMonitor: compositorServiceState.monitorFor(modelData)
+                readonly property bool clipboardScreen: root.clipboardTargetMonitor
+                    ? compositorServiceState.sameMonitor(compositorMonitor, root.clipboardTargetMonitor) : activeScreen
                 readonly property var activeWorkspace: compositorServiceState.activeWorkspaceFor(modelData)
-                readonly property bool fullscreenPanelChromeActive: activeScreen && root.panelChromeRequested && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
+                readonly property bool fullscreenPanelChromeActive: (activeScreen && root.panelChromeRequested
+                    || menuScreen && root.barMenuRequested
+                    || clipboardScreen && root.clipboardRequested) && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
 
                 targetScreen: modelData
                 compositorService: compositorServiceState
-                readonly property string secondaryBarMode: displayServiceState.secondaryBarFor(modelData.name)
-                showBar: activeScreen || (displayServiceState.mode === "extend" && secondaryBarMode !== "hidden")
+                showBar: root.showsBar(modelData)
+                secondaryItems: displayServiceState.secondaryBarItemsFor(modelData.name)
                 compact: !activeScreen
-                showCompactClock: secondaryBarMode === "workspaces-clock"
                 workspaceNumberStyle: displayServiceState.workspaceNumberStyle
                 pinnedWorkspaceIds: displayServiceState.workspaceRanges.length > 0 ? displayServiceState.pinnedWorkspaces(modelData.name) : activeScreen ? [1, 2, 3, 4, 5] : []
-                forceOverlay: fullscreenPanelChromeActive
-                quickSettingsOpen: root.quickSettingsVisible
-                notificationCenterOpen: root.notificationCenterVisible
-                clipboardOpen: root.clipboardRequested
-                externalDrivesOpen: root.externalDrivesMenuVisible
-                cpuStatsOpen: root.cpuStatsMenuVisible
-                ramStatsOpen: root.ramStatsMenuVisible
-                sshSessionsOpen: root.sshSessionsMenuVisible
-                ttsOpen: root.ttsMenuVisible
+                forceOverlay: showBar && fullscreenPanelChromeActive
+                quickSettingsOpen: root.quickSettingsVisible && menuScreen
+                notificationCenterOpen: root.notificationCenterVisible && menuScreen
+                clipboardOpen: root.clipboardRequested && clipboardScreen
+                externalDrivesOpen: root.externalDrivesMenuVisible && menuScreen
+                cpuStatsOpen: root.cpuStatsMenuVisible && menuScreen
+                ramStatsOpen: root.ramStatsMenuVisible && menuScreen
+                sshSessionsOpen: root.sshSessionsMenuVisible && menuScreen
+                ttsOpen: root.ttsMenuVisible && menuScreen
                 notificationStore: notificationStoreService
                 audioService: audioServiceState
                 batteryService: batteryServiceState
                 brightnessService: brightnessServiceState
                 networkService: networkServiceState
-                platformService: platformServiceState
+                systemDetailsService: systemDetailsServiceState
                 inputService: inputServiceState
                 externalDrivesService: externalDrivesServiceState
                 sshSessionsService: sshSessionsServiceState
                 Component.onCompleted: root.markStartupTrace("window:bar", modelData)
-                onQuickSettingsClicked: root.toggleQuickSettings()
-                onNotificationCenterClicked: root.toggleNotificationCenter()
-                onClipboardClicked: root.toggleClipboard()
-                onExternalDrivesClicked: root.toggleExternalDrivesMenu()
-                onCpuStatsClicked: root.toggleCpuStatsMenu()
-                onRamStatsClicked: root.toggleRamStatsMenu()
-                onSshSessionsClicked: root.toggleSshSessionsMenu()
-                onTtsClicked: root.toggleTtsMenu()
+                onQuickSettingsClicked: root.toggleQuickSettings(modelData)
+                onNotificationCenterClicked: root.toggleNotificationCenter(modelData)
+                onClipboardClicked: root.toggleClipboard(modelData)
+                onExternalDrivesClicked: root.toggleExternalDrivesMenu(modelData)
+                onCpuStatsClicked: root.toggleCpuStatsMenu(modelData)
+                onRamStatsClicked: root.toggleRamStatsMenu(modelData)
+                onSshSessionsClicked: root.toggleSshSessionsMenu(modelData)
+                onTtsClicked: root.toggleTtsMenu(modelData)
                 onQuickSettingsHoveredChanged: hovered => {
                     qsController.triggerHovered = false;
                 }
@@ -934,15 +963,15 @@ ShellRoot {
         delegate: Component {
             Bar.CpuStatsMenu {
                 required property var modelData
-                readonly property bool activeScreen: root.isShellScreen(modelData)
+                readonly property bool menuScreen: root.isBarMenuScreen(modelData)
                 readonly property var compositorMonitor: compositorServiceState.monitorFor(modelData)
                 readonly property var activeWorkspace: compositorServiceState.activeWorkspaceFor(modelData)
 
                 targetScreen: modelData
                 detailsService: systemDetailsServiceState
-                open: root.cpuStatsMenuVisible && activeScreen
-                dismissOnOutsideClick: root.cpuStatsMenuVisible && !activeScreen
-                fullscreenActive: activeScreen && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
+                open: root.cpuStatsMenuVisible && menuScreen
+                dismissOnOutsideClick: root.cpuStatsMenuVisible && !menuScreen
+                fullscreenActive: menuScreen && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
                 onCloseRequested: root.closeCpuStatsMenu()
                 onBarPressed: (x, y) => root.routeBarMenuPress(modelData, x, y)
             }
@@ -954,15 +983,15 @@ ShellRoot {
         delegate: Component {
             Bar.TtsMenu {
                 required property var modelData
-                readonly property bool activeScreen: root.isShellScreen(modelData)
+                readonly property bool menuScreen: root.isBarMenuScreen(modelData)
                 readonly property var compositorMonitor: compositorServiceState.monitorFor(modelData)
                 readonly property var activeWorkspace: compositorServiceState.activeWorkspaceFor(modelData)
 
                 targetScreen: modelData
                 ttsService: ttsServiceState
-                open: root.ttsMenuVisible && activeScreen
-                dismissOnOutsideClick: root.ttsMenuVisible && !activeScreen
-                fullscreenActive: activeScreen && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
+                open: root.ttsMenuVisible && menuScreen
+                dismissOnOutsideClick: root.ttsMenuVisible && !menuScreen
+                fullscreenActive: menuScreen && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
                 onCloseRequested: root.closeTtsMenu()
                 onBarPressed: (x, y) => root.routeBarMenuPress(modelData, x, y)
             }
@@ -1005,15 +1034,15 @@ ShellRoot {
         delegate: Component {
             Bar.RamStatsMenu {
                 required property var modelData
-                readonly property bool activeScreen: root.isShellScreen(modelData)
+                readonly property bool menuScreen: root.isBarMenuScreen(modelData)
                 readonly property var compositorMonitor: compositorServiceState.monitorFor(modelData)
                 readonly property var activeWorkspace: compositorServiceState.activeWorkspaceFor(modelData)
 
                 targetScreen: modelData
                 detailsService: systemDetailsServiceState
-                open: root.ramStatsMenuVisible && activeScreen
-                dismissOnOutsideClick: root.ramStatsMenuVisible && !activeScreen
-                fullscreenActive: activeScreen && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
+                open: root.ramStatsMenuVisible && menuScreen
+                dismissOnOutsideClick: root.ramStatsMenuVisible && !menuScreen
+                fullscreenActive: menuScreen && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
                 onCloseRequested: root.closeRamStatsMenu()
                 onBarPressed: (x, y) => root.routeBarMenuPress(modelData, x, y)
             }
@@ -1026,15 +1055,15 @@ ShellRoot {
         delegate: Component {
             Bar.SshSessionsMenu {
                 required property var modelData
-                readonly property bool activeScreen: root.isShellScreen(modelData)
+                readonly property bool menuScreen: root.isBarMenuScreen(modelData)
                 readonly property var compositorMonitor: compositorServiceState.monitorFor(modelData)
                 readonly property var activeWorkspace: compositorServiceState.activeWorkspaceFor(modelData)
 
                 targetScreen: modelData
                 sshService: sshSessionsServiceState
-                open: root.sshSessionsMenuVisible && activeScreen
-                dismissOnOutsideClick: root.sshSessionsMenuVisible && !activeScreen
-                fullscreenActive: activeScreen && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
+                open: root.sshSessionsMenuVisible && menuScreen
+                dismissOnOutsideClick: root.sshSessionsMenuVisible && !menuScreen
+                fullscreenActive: menuScreen && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
                 onCloseRequested: root.closeSshSessionsMenu()
                 onBarPressed: (x, y) => root.routeBarMenuPress(modelData, x, y)
             }
@@ -1047,15 +1076,15 @@ ShellRoot {
         delegate: Component {
             Bar.ExternalDrivesMenu {
                 required property var modelData
-                readonly property bool activeScreen: root.isShellScreen(modelData)
+                readonly property bool menuScreen: root.isBarMenuScreen(modelData)
                 readonly property var compositorMonitor: compositorServiceState.monitorFor(modelData)
                 readonly property var activeWorkspace: compositorServiceState.activeWorkspaceFor(modelData)
 
                 targetScreen: modelData
                 driveService: externalDrivesServiceState
-                open: root.externalDrivesMenuVisible && activeScreen
-                dismissOnOutsideClick: root.externalDrivesMenuVisible && !activeScreen
-                fullscreenActive: activeScreen && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
+                open: root.externalDrivesMenuVisible && menuScreen
+                dismissOnOutsideClick: root.externalDrivesMenuVisible && !menuScreen
+                fullscreenActive: menuScreen && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
                 onCloseRequested: root.closeExternalDrivesMenu()
                 onBarPressed: (x, y) => root.routeBarMenuPress(modelData, x, y)
             }
@@ -1068,16 +1097,17 @@ ShellRoot {
         delegate: Component {
             Overlays.ScreenFrameOverlay {
                 required property var modelData
-                readonly property bool activeScreen: root.isShellScreen(modelData)
+                readonly property bool menuScreen: root.isBarMenuScreen(modelData)
                 readonly property var compositorMonitor: compositorServiceState.monitorFor(modelData)
                 readonly property var activeWorkspace: compositorServiceState.activeWorkspaceFor(modelData)
-                readonly property bool fullscreenPanelChromeActive: activeScreen && root.panelChromeRequested && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
+                readonly property bool fullscreenPanelChromeActive: (root.isShellScreen(modelData) && root.panelChromeRequested
+                    || menuScreen && root.quickSettingsVisible) && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
 
                 targetScreen: modelData
-                hasBar: activeScreen
+                hasBar: root.showsBar(modelData)
                 forceOverlay: fullscreenPanelChromeActive
-                quickSettingsVisible: root.quickSettingsVisible && activeScreen
-                dismissOnOutsideClick: root.quickSettingsVisible && !activeScreen
+                quickSettingsVisible: root.quickSettingsVisible && menuScreen
+                dismissOnOutsideClick: root.quickSettingsVisible && !menuScreen
                 notificationStore: notificationStoreService
                 audioService: audioServiceState
                 batteryService: batteryServiceState
@@ -1094,7 +1124,7 @@ ShellRoot {
                 }
                 onSettingsRequested: root.openSettings(modelData)
                 onQuickSettingsHoveredChanged: {
-                    if (activeScreen)
+                    if (menuScreen)
                         qsController.panelHovered = quickSettingsHovered;
                 }
             }
@@ -1174,23 +1204,23 @@ ShellRoot {
         delegate: Component {
             Notifications.NotificationsOverlay {
                 required property var modelData
-                readonly property bool activeScreen: root.isShellScreen(modelData)
+                readonly property bool menuScreen: root.isBarMenuScreen(modelData)
                 readonly property var compositorMonitor: compositorServiceState.monitorFor(modelData)
                 readonly property var activeWorkspace: compositorServiceState.activeWorkspaceFor(modelData)
-                readonly property bool notificationOverlayActive: activeScreen && root.notificationCenterVisible && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
+                readonly property bool notificationOverlayActive: menuScreen && root.notificationCenterVisible && activeWorkspace && compositorServiceState.workspaceHasFullscreen(activeWorkspace)
 
                 targetScreen: modelData
-                showLayer: activeScreen
+                showToasts: root.isShellScreen(modelData)
                 forceOverlay: notificationOverlayActive
                 notificationStore: notificationStoreService
-                notificationCenterVisible: root.notificationCenterVisible && activeScreen
-                dismissOnOutsideClick: root.notificationCenterVisible && !activeScreen
-                quickSettingsVisible: root.quickSettingsVisible && activeScreen
+                notificationCenterVisible: root.notificationCenterVisible && menuScreen
+                dismissOnOutsideClick: root.notificationCenterVisible && !menuScreen
+                quickSettingsVisible: root.quickSettingsVisible && menuScreen
                 Component.onCompleted: root.markStartupTrace("window:notifications", modelData)
                 onOutsidePressed: root.closeAllPanels()
                 onBarPressed: (x, y) => root.routeBarMenuPress(modelData, x, y)
                 onNotificationCenterHoveredChanged: {
-                    if (activeScreen)
+                    if (menuScreen)
                         ncController.panelHovered = notificationCenterHovered;
                 }
             }
