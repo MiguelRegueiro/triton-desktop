@@ -10,6 +10,7 @@ Store machine-specific settings under `$XDG_CONFIG_HOME` (normally `~/.config`),
 | --- | --- |
 | `hypr-local/monitors.lua` | Replaces the shared monitor layout. Workspace assignments are set in [the workspace configuration](../compositors/hyprland/hypr/.config/hypr/conf/workspaces.lua). The startup display for the cursor is set by `cursor.default_monitor` in [the appearance configuration](../compositors/hyprland/hypr/.config/hypr/conf/appearance.lua). |
 | `hypr-local/displays.json` | Created after the first change in Settings → Displays. Stores the display mode, primary output, arrangement, and rotation. Existing monitor overrides apply until this file exists. |
+| `hypr-local/xwayland.lua` | Optional XWayland settings loaded at startup and on config reload. |
 | `quickshell-local/brightness.json` | Set `step` to 1–100 for linear percentage-point changes and `minimum` to 0–99 for the lower bound (default 2). The preset brightness levels apply without a valid step. Edits reload automatically. |
 | `fish-local/config.fish` | Runs after the shared Fish configuration. Define an empty `function fish_greeting; end` to skip Fastfetch on terminal startup. |
 
@@ -23,7 +24,13 @@ If Steam or a game looks pixelated on a fractionally scaled display, close the a
 hyprctl eval 'hl.config({ xwayland = { force_zero_scaling = true } })'
 ```
 
-Native Wayland apps still follow each display's scale. XWayland apps render without compositor scaling across all displays, so some may look smaller and need their own UI zoom. Reopen the game and check that its resolution matches the monitor's native resolution. The change is temporary. To restore compositor scaling for XWayland, run the same command with `false`. [Hyprland XWayland documentation](https://wiki.hypr.land/configuring/extra/xwayland/)
+Reopen the game and check that its resolution matches the monitor's native resolution. Native Wayland apps still follow each display's scale. Some XWayland apps may look smaller and need their own UI zoom. [Hyprland XWayland documentation](https://wiki.hypr.land/configuring/extra/xwayland/)
+
+To keep the setting across sessions, put this line in `hypr-local/xwayland.lua` under your config directory and reload Hyprland.
+
+```lua
+hl.config({ xwayland = { force_zero_scaling = true } })
+```
 
 ## Appearance
 
