@@ -12,6 +12,7 @@ Store machine-specific settings under `$XDG_CONFIG_HOME` (normally `~/.config`),
 | `hypr-local/displays.json` | Created after the first change in Settings → Displays. Stores the display mode, primary output, arrangement, and rotation. Existing monitor overrides apply until this file exists. |
 | `hypr-local/xwayland.lua` | Optional XWayland settings loaded at startup and on config reload. |
 | `quickshell-local/brightness.json` | Set `step` to 1–100 for linear percentage-point changes and `minimum` to 0–99 for the lower bound (default 2). The preset brightness levels apply without a valid step. Edits reload automatically. |
+| `quickshell-local/audio-devices.json` | Created by Settings → Sound. Stores which devices to hide, their custom names, and their icons. Restore hidden devices from the same page. |
 | `fish-local/config.fish` | Runs after the shared Fish configuration. Define an empty `function fish_greeting; end` to skip Fastfetch on terminal startup. |
 
 The display board snaps monitors to a touching edge and rejects overlapping or disconnected layouts. If a saved layout prevents the pointer from moving between displays, run `~/.config/hypr/scripts/displayctl reset-layout`.

@@ -885,6 +885,7 @@ ShellRoot {
 
     Overlays.SettingsWindow {
         targetScreen: root.settingsTargetScreen
+        audioService: audioServiceState
         displayService: displayServiceState
         powerService: powerServiceState
         platformService: platformServiceState

@@ -16,11 +16,13 @@ FloatingWindow {
     required property var compositorService
     required property var systemDetailsService
     required property var inputService
+    required property var audioService
     property var targetScreen: null
     property bool open: false
     property string page: "displays"
     readonly property var settingsPages: [
         { id: "displays", label: "Displays", icon: "󰍹" },
+        { id: "sound", label: "Sound", icon: "" },
         { id: "appearance", label: "Appearance", icon: "󰏘" },
         { id: "keyboard", label: "Keyboard", icon: "󰌌" },
         { id: "power", label: "Power", icon: "󰂄" },
@@ -185,7 +187,13 @@ FloatingWindow {
                     anchors.bottom: parent.bottom
                     spacing: 10
 
-                    Text { text: root.page === "power" ? "Power" : root.page === "about" ? "System" : root.page === "appearance" ? "Appearance" : root.page === "keyboard" ? "Keyboard" : "Displays"; font.family: Theme.fontUi; font.pixelSize: 25; font.weight: Font.DemiBold; color: Theme.textPrimary }
+                    Text {
+                        text: root.settingsPages.find(item => item.id === root.page)?.label || "Displays"
+                        font.family: Theme.fontUi
+                        font.pixelSize: 25
+                        font.weight: Font.DemiBold
+                        color: Theme.textPrimary
+                    }
                     Pages.DisplaysPage {
                         visible: root.page === "displays"
                         Layout.fillWidth: true
@@ -202,6 +210,12 @@ FloatingWindow {
                         Layout.fillHeight: true
                         powerService: root.powerService
                         scrollbarRightOffset: Math.max(0, (settingsPageArea.width - settingsPageColumn.width) / 2) + 20
+                    }
+                    Overlays.SoundPage {
+                        visible: root.page === "sound"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        audioService: root.audioService
                     }
                     Overlays.AboutPage {
                         visible: root.page === "about"

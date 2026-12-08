@@ -233,7 +233,8 @@ Item {
         Text {
             visible: popupRoot.audioService.outputChoices.length === 0
             anchors.centerIn: sinkList
-            text: "No output devices found"
+            text: popupRoot.audioService.deviceChoices.some(choice => !choice.input && popupRoot.audioService.outputSelectable(choice))
+                ? "No visible output devices" : "No output devices found"
             color: Theme.textDim
             font.family: Theme.fontUi
             font.pixelSize: 11

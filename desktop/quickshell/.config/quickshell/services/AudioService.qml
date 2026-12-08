@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import "../theme/Theme.js" as Theme
@@ -11,8 +12,30 @@ Item {
     property var sinkMetadata: ({
     })
     property var sinks: []
-    property var outputChoices: []
-    property string outputChoicesKey: ""
+    property var sources: []
+    property var deviceChoices: []
+    property string deviceChoicesKey: ""
+    readonly property var outputChoices: deviceChoices.filter(choice => !choice.input
+        && outputSelectable(choice) && !devicePreference(choice).hidden)
+    readonly property var defaultSource: Pipewire.defaultAudioSource
+    readonly property var deviceIcons: [
+        { id: "", label: "Automatic", glyph: "" },
+        { id: "speakers", label: "Speakers", glyph: "󰓃" },
+        { id: "headphones", label: "Headphones", glyph: "󰋋" },
+        { id: "display", label: "Display", glyph: "󰍹" },
+        { id: "microphone", label: "Microphone", glyph: "󰍬" },
+        { id: "bluetooth", label: "Bluetooth", glyph: "󰂯" },
+        { id: "usb", label: "USB audio", glyph: "󰕓" }
+    ]
+    readonly property string preferencesDirectory: (Quickshell.env("XDG_CONFIG_HOME")
+        || Quickshell.env("HOME") + "/.config") + "/quickshell-local"
+    property var devicePreferences: ({})
+    property var pendingPreferences: null
+    property var queuedPreferences: null
+    readonly property var effectivePreferences: queuedPreferences ?? pendingPreferences ?? devicePreferences
+    property bool preferencesReady: false
+    property string preferencesReadError: ""
+    property string preferencesSaveError: ""
     property string pendingSinkName: ""
     property var pendingSinkInputIds: []
     property int pipewireVolume: sinkAudio ? Math.min(100, Math.round(sinkAudio.volume * 100)) : -1
@@ -51,6 +74,110 @@ Item {
     }
 
     signal volumeLimitReached()
+
+    function deviceKey(choice) {
+        // Node and port names survive restarts. PipeWire numeric IDs do not.
+        return choice?.node ? JSON.stringify([choice.input ? "input" : "output", choice.node.name, choice.portName || ""]) : "";
+    }
+
+    function devicePreference(choice) {
+        return choice?.node ? effectivePreferences[deviceKey(choice)] || {} : {};
+    }
+
+    function updateDevicePreference(choice, changes) {
+        if (!choice?.node?.name || !preferencesReady || preferencesReadError)
+            return;
+
+        const key = deviceKey(choice);
+        const preference = devicePreference(choice);
+        const requested = Object.assign({}, preference, changes);
+        const fields = {};
+        if (typeof requested.name === "string" && requested.name.trim())
+            fields.name = requested.name.trim();
+        if (deviceIcons.some(option => option.id && option.id === requested.icon))
+            fields.icon = requested.icon;
+        if (requested.hidden)
+            fields.hidden = true;
+        if (fields.name === preference.name && fields.icon === preference.icon && fields.hidden === preference.hidden)
+            return;
+
+        const next = Object.assign({}, effectivePreferences);
+        if (Object.keys(fields).length)
+            next[key] = fields;
+        else
+            delete next[key];
+        preferencesSaveError = "";
+        if (pendingPreferences !== null)
+            queuedPreferences = next;
+        else
+            saveDevicePreferences(next);
+    }
+
+    function saveDevicePreferences(next) {
+        pendingPreferences = next;
+        createPreferencesDirectory.running = true;
+    }
+
+    function readDevicePreferences(text) {
+        try {
+            const parsed = JSON.parse(text);
+            if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+                throw new Error("Expected an object");
+            devicePreferences = parsed;
+            preferencesReadError = "";
+        } catch (error) {
+            preferencesReadError = "Audio preferences could not be read. Check audio-devices.json.";
+        }
+        preferencesReady = true;
+    }
+
+    FileView {
+        id: preferencesFile
+        path: root.preferencesDirectory + "/audio-devices.json"
+        preload: true
+        watchChanges: true
+        printErrors: false
+        atomicWrites: true
+        onFileChanged: reload()
+        onLoaded: root.readDevicePreferences(text())
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound) {
+                root.devicePreferences = {};
+                root.preferencesReadError = "";
+            } else {
+                root.preferencesReadError = "Audio preferences could not be read.";
+            }
+            root.preferencesReady = true;
+        }
+        onSaved: {
+            root.devicePreferences = root.pendingPreferences;
+            if (root.queuedPreferences !== null) {
+                root.saveDevicePreferences(root.queuedPreferences);
+                root.queuedPreferences = null;
+            } else {
+                root.pendingPreferences = null;
+            }
+        }
+        onSaveFailed: {
+            root.preferencesSaveError = "Audio preferences could not be saved.";
+            root.queuedPreferences = null;
+            root.pendingPreferences = null;
+        }
+    }
+
+    Process {
+        id: createPreferencesDirectory
+        command: ["mkdir", "-p", root.preferencesDirectory]
+        onExited: code => {
+            if (code === 0) {
+                preferencesFile.setText(JSON.stringify(root.pendingPreferences, null, 2) + "\n");
+            } else {
+                root.preferencesSaveError = "The audio preferences directory could not be created.";
+                root.queuedPreferences = null;
+                root.pendingPreferences = null;
+            }
+        }
+    }
 
     function sinkDisplayName(node) {
         if (!node)
@@ -120,6 +247,9 @@ Item {
             return "";
 
         const metadata = sinkMetadataFor(node);
+        const preference = devicePreference({ node: node, portName: metadata?.portName || "" });
+        if (typeof preference.name === "string" && preference.name)
+            return preference.name;
         const properties = node.properties || {
         };
         const portType = String(metadata && metadata.portType || "").toLowerCase();
@@ -201,11 +331,11 @@ Item {
     }
 
     function updateSinkMetadata(text) {
-        let parsed = [];
+        let parsed;
         try {
             parsed = JSON.parse(text);
         } catch (error) {
-            parsed = [];
+            return;
         }
         const next = {
         };
@@ -255,23 +385,29 @@ Item {
 
     function updateSinks() {
         const all = [];
+        const inputs = [];
         if (!Pipewire.nodes || !Pipewire.nodes.values) {
             root.sinks = [];
-            root.outputChoices = [];
-            root.outputChoicesKey = "";
+            root.sources = [];
+            root.deviceChoices = [];
+            root.deviceChoicesKey = "";
             return ;
         }
         for (const node of Pipewire.nodes.values) {
-            if (!node || node.isStream || !node.isSink || !node.audio)
+            if (!node || !node.name || node.isStream || !node.audio)
                 continue;
 
-            all.push(node);
+            if (node.isSink)
+                all.push(node);
+            if ((node.type & PwNodeType.AudioSource) === PwNodeType.AudioSource && !node.name.endsWith(".monitor"))
+                inputs.push(node);
         }
         sortSinks(all);
         // Keep the ListView model intact during unchanged metadata polls so
         // an in-progress scroll is not reset every polling interval.
         if (all.length !== root.sinks.length || all.some((node, index) => node !== root.sinks[index]))
             root.sinks = all;
+        root.sources = inputs;
 
         root.updateOutputChoices();
     }
@@ -286,8 +422,15 @@ Item {
     }
 
     function outputDisplayName(choice) {
-        if (!choice)
+        const name = devicePreference(choice).name;
+        return typeof name === "string" && name ? name : defaultDeviceName(choice);
+    }
+
+    function defaultDeviceName(choice) {
+        if (!choice?.node)
             return "";
+        if (choice.input)
+            return choice.node.nickname || choice.node.description || choice.node.name;
 
         const portDescription = String(choice.portDescription || "").trim();
         const genericAnalogPort = portDescription.toLowerCase() === "analog output";
@@ -317,10 +460,18 @@ Item {
     }
 
     function outputSelectable(choice) {
-        return !!choice && choice.availability !== "not available";
+        return !!choice?.node && choice.availability !== "not available";
     }
 
     function outputIconText(choice) {
+        return deviceIcons.find(option => option.id && option.id === devicePreference(choice).icon)?.glyph
+            || defaultDeviceIcon(choice);
+    }
+
+    function defaultDeviceIcon(choice) {
+        if (choice?.input)
+            return "󰍬";
+
         const portType = String(choice && choice.portType || "").toLowerCase();
         if (portType === "headphones")
             return "󰋋";
@@ -362,12 +513,6 @@ Item {
             }
 
             for (const port of ports) {
-                // Do not expose disconnected hardware ports. PipeWire can
-                // retain one as the active port after a device is unplugged,
-                // but it is still not a usable output choice.
-                if (port.availability === "not available")
-                    continue;
-
                 next.push({
                     "node": node,
                     "portName": port.name,
@@ -391,14 +536,22 @@ Item {
             if (availableDiff !== 0)
                 return availableDiff;
 
-            return outputDisplayName(left).localeCompare(outputDisplayName(right));
+            return defaultDeviceName(left).localeCompare(defaultDeviceName(right));
         });
 
-        const key = next.map(choice => [choice.node.id, choice.portName, choice.portDescription, choice.portType, choice.availability, root.outputIsActive(choice)].join("\u0000")).join("\u0001");
-        if (key !== root.outputChoicesKey) {
-            root.outputChoices = next;
-            root.outputChoicesKey = key;
+        const inputs = root.sources.map(node => ({ node: node, input: true, portName: "" }));
+        inputs.sort((left, right) => defaultDeviceName(left).localeCompare(defaultDeviceName(right)));
+        const devices = next.concat(inputs);
+        const key = devices.map(choice => [choice.node.id, deviceKey(choice), choice.portDescription,
+            choice.portType, choice.availability, root.outputIsActive(choice)].join("\u0000")).join("\u0001");
+        if (key !== root.deviceChoicesKey || devices.some((choice, index) => choice.node !== root.deviceChoices[index]?.node)) {
+            root.deviceChoices = devices;
+            root.deviceChoicesKey = key;
         }
+    }
+
+    function deviceIsActive(choice) {
+        return !!choice.node && (choice.input ? defaultSource?.id === choice.node.id : outputIsActive(choice));
     }
 
     function refresh() {
