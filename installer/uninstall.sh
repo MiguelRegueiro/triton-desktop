@@ -155,13 +155,14 @@ if [ "$remove_packages" = yes ]; then
     done
 fi
 
-# Clean only dangling links left by deleted files in Triton/legacy checkout
-# paths. Never remove a valid link or a link that points elsewhere.
-for managed_root in "$HOME/.config" "$HOME/.local/bin" "$HOME/.local/share"; do
+# Clean dangling links left by deleted files in Triton/legacy checkout paths.
+# Under .local/share, scan only the directories used by Stow packages.
+for managed_root in "$HOME/.config" "$HOME/.local/bin" \
+    "$HOME/.local/share/applications" "$HOME/.local/share/fcitx5" "$HOME/.local/share/flatpak"; do
     [ -d "$managed_root" ] || continue
     find "$managed_root" -type l \
         \( -lname '*regueiro-hyprland/*' \
-    -o -lname "$repo_dir/*" \) -print |
+        -o -lname "$repo_dir/*" \) -print |
         while IFS= read -r stale_link; do
             [ -e "$stale_link" ] || rm "$stale_link"
         done

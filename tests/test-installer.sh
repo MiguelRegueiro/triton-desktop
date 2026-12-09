@@ -6,6 +6,9 @@ export XDG_DATA_HOME
 repo_dir=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 tmp_dir=$(mktemp -d "${TMPDIR:-/tmp}/triton-installer-test.XXXXXX")
 cleanup() {
+    if [ -d "$tmp_dir/fresh-home/.local/share/Trash/expunged/postgres" ]; then
+        chmod u+rwx "$tmp_dir/fresh-home/.local/share/Trash/expunged/postgres"
+    fi
     rm -rf "$tmp_dir"
 }
 trap cleanup 0
@@ -31,7 +34,22 @@ printf '%s\n' 'user-owned settings' >"$fresh_home/.config/user-app/settings.ini"
 printf '%s\n' 'user-owned target' >"$fresh_home/.local/share/user-app/data"
 ln -s "$fresh_home/.local/share/user-app/data" "$fresh_home/.local/bin/user-app-data"
 HOME=$fresh_home "$repo_dir/install.sh" --config-only >/dev/null
-HOME=$fresh_home "$repo_dir/install.sh" --config-only >/dev/null
+trash=$fresh_home/.local/share/Trash
+legacy_target=$fresh_home/regueiro-hyprland/deleted.qml
+legacy_launcher=$fresh_home/.local/share/applications/deleted.desktop
+mkdir -p "$trash/expunged/postgres" "$trash/files"
+chmod 000 "$trash/expunged/postgres"
+ln -s "$legacy_target" "$trash/files/deleted.qml"
+ln -s "$legacy_target" "$fresh_home/.config/quickshell/deleted.qml"
+ln -s "$legacy_target" "$legacy_launcher"
+HOME=$fresh_home "$repo_dir/install.sh" update >/dev/null 2>"$tmp_dir/update.err"
+if [ -s "$tmp_dir/update.err" ] || [ -L "$fresh_home/.config/quickshell/deleted.qml" ] || \
+    [ -L "$legacy_launcher" ] || \
+    [ "$(readlink "$trash/files/deleted.qml")" != "$legacy_target" ]; then
+    echo "Update did not clean up the legacy link while skipping the Trash." >&2
+    cat "$tmp_dir/update.err" >&2
+    exit 1
+fi
 for relative in .local/share/fonts/triton-desktop .local/share/icons/Bibata-Modern-Classic .local/share/triton-desktop/assets; do
     if [ ! -L "$fresh_home/$relative" ]; then
         echo "Installer did not link the bundled asset at $relative" >&2
@@ -57,7 +75,14 @@ do
     fi
 done
 
-HOME=$fresh_home "$repo_dir/install.sh" uninstall >/dev/null
+ln -s "$legacy_target" "$legacy_launcher"
+HOME=$fresh_home "$repo_dir/install.sh" uninstall >/dev/null 2>"$tmp_dir/uninstall.err"
+if [ -s "$tmp_dir/uninstall.err" ] || [ -L "$legacy_launcher" ] || \
+    [ "$(readlink "$trash/files/deleted.qml")" != "$legacy_target" ]; then
+    echo "Uninstall did not clean up the legacy launcher while skipping the Trash." >&2
+    cat "$tmp_dir/uninstall.err" >&2
+    exit 1
+fi
 HOME=$fresh_home "$repo_dir/install.sh" uninstall >/dev/null
 for relative in \
     .config/hypr/scripts/run-session-command \

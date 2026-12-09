@@ -583,9 +583,10 @@ if [ "$platform_package" = freebsd ]; then
 fi
 stow_packages configs $config_packages
 
-# Remove dangling links left by files deleted in earlier refactors. Keep this
-# sweep limited to Stow-managed locations and the old checkout's unique path.
-for managed_root in "$HOME/.config" "$HOME/.local/bin" "$HOME/.local/share"; do
+# Remove dangling links left by files deleted in earlier refactors. Under
+# .local/share, scan only the directories used by Stow packages.
+for managed_root in "$HOME/.config" "$HOME/.local/bin" \
+    "$HOME/.local/share/applications" "$HOME/.local/share/fcitx5" "$HOME/.local/share/flatpak"; do
     [ -d "$managed_root" ] || continue
     find "$managed_root" -type l \
         \( -lname '*regueiro-hyprland/*' \
