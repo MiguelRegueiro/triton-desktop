@@ -636,4 +636,4 @@ selection_written=yes
 mv "$selection_tmp" "$selection_file"
 selection_tmp=
 
-printf '%s\n' "Triton Desktop configuration linked. Log out and back in to start the session changes."
+printf '%s\n' "Triton Desktop configuration linked."

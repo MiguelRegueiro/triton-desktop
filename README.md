@@ -34,7 +34,7 @@ git pull
 ./install.sh update
 ```
 
-This fetches the latest desktop changes and reapplies the saved configuration selection. Log out and back in to start the updated session.
+This fetches the latest desktop changes and reapplies your saved configuration selection. Hyprland and Quickshell normally reload configuration changes automatically. Changes to session startup take effect the next time you log in.
 
 ## Uninstall
 
