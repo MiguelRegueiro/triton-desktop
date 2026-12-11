@@ -17,7 +17,13 @@ Item {
     property string deviceChoicesKey: ""
     readonly property var outputChoices: deviceChoices.filter(choice => !choice.input
         && outputSelectable(choice) && !devicePreference(choice).hidden)
+    readonly property var inputChoices: deviceChoices.filter(choice => choice.input
+        && !devicePreference(choice).hidden)
     readonly property var defaultSource: Pipewire.defaultAudioSource
+    readonly property var microphoneSource: sources.includes(defaultSource) ? defaultSource : null
+    readonly property var sourceAudio: microphoneSource?.ready ? microphoneSource.audio : null
+    readonly property int inputVolumePercent: sourceAudio ? Math.min(100, Math.round(sourceAudio.volume * 100)) : 0
+    readonly property bool inputMuted: sourceAudio ? sourceAudio.muted : true
     readonly property var deviceIcons: [
         { id: "", label: "Automatic", glyph: "" },
         { id: "speakers", label: "Speakers", glyph: "󰓃" },
@@ -447,9 +453,14 @@ Item {
         return portDescription || sinkDisplayName(choice.node);
     }
 
-    function outputSecondaryName(choice) {
+    function deviceSecondaryName(choice) {
         if (!choice)
             return "";
+
+        if (choice.input) {
+            const description = choice.node?.description || "";
+            return description !== outputDisplayName(choice) ? description : "";
+        }
 
         if (choice.portName) {
             const deviceName = outputDeviceName(choice.node);
@@ -697,6 +708,21 @@ Item {
         refreshSinksSoon.restart();
     }
 
+    function setAudioInput(choice) {
+        if (choice?.input && sources.includes(choice.node) && !deviceIsActive(choice))
+            Pipewire.preferredDefaultAudioSource = choice.node;
+    }
+
+    function setInputVolumePercent(percent) {
+        if (sourceAudio)
+            sourceAudio.volume = snapVolumePercent(percent) / 100;
+    }
+
+    function toggleInputMute() {
+        if (sourceAudio)
+            sourceAudio.muted = !sourceAudio.muted;
+    }
+
     function updateSinkInputsToMove(text) {
         if (!pendingSinkName) {
             pendingSinkInputIds = [];
@@ -734,6 +760,10 @@ Item {
     }
 
     Component.onCompleted: root.updateSinks()
+
+    PwObjectTracker {
+        objects: root.microphoneSource ? [root.microphoneSource] : []
+    }
 
     Timer {
         interval: Theme.audioPollFastInterval

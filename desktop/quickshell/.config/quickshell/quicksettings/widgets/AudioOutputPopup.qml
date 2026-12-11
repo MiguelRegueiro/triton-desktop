@@ -12,7 +12,9 @@ Item {
     required property real surfaceY
     required property var targetScreen
     property bool open: false
+    property bool input: false
     property real maxPopupHeight: 560
+    readonly property var choices: input ? audioService.inputChoices : audioService.outputChoices
     readonly property color rowBg: QS.cardBg
     readonly property color rowBgHover: QS.cardBgHover
     readonly property color rowBgActive: QS.cardActiveBg
@@ -24,13 +26,12 @@ Item {
     readonly property real availableListHeight: Math.max(44, maxPopupHeight - 24)
     readonly property real maxListHeight: Math.min(550, availableListHeight)
     readonly property real idealListHeight: {
-        if (!audioService || !audioService.outputChoices || audioService.outputChoices.length === 0)
+        if (choices.length === 0)
             return 44;
 
         let total = listFooterHeight;
-        for (let i = 0; i < audioService.outputChoices.length; ++i) {
-            const choice = audioService.outputChoices[i];
-            total += audioService.outputSecondaryName(choice).length > 0 ? 56 : 48;
+        for (let i = 0; i < choices.length; ++i) {
+            total += audioService.deviceSecondaryName(choices[i]).length > 0 ? 56 : 48;
             if (i > 0)
                 total += listSpacing;
 
@@ -39,7 +40,7 @@ Item {
     }
     readonly property real resolvedListHeight: Math.min(maxListHeight, idealListHeight)
 
-    signal sinkChosen()
+    signal deviceChosen()
 
     implicitWidth: 348
     implicitHeight: cardHeight
@@ -50,17 +51,18 @@ Item {
         surfaceX: popupRoot.surfaceX
         surfaceY: popupRoot.surfaceY
         targetScreen: popupRoot.targetScreen
+        // Keep the namespace used by the compositor's audio picker layer rule.
         surfaceNamespace: "qs-audio-output"
         open: popupRoot.open
         width: popupRoot.width
         height: popupRoot.cardHeight
 
         ListView {
-            id: sinkList
+            id: deviceList
 
             height: popupRoot.resolvedListHeight
             contentHeight: popupRoot.idealListHeight
-            model: popupRoot.audioService.outputChoices
+            model: popupRoot.choices
             spacing: popupRoot.listSpacing
             clip: true
             boundsBehavior: Flickable.StopAtBounds
@@ -70,17 +72,17 @@ Item {
                 onWheel: event => {
                     // Match the launcher's immediate scrolling, scaled to these rows.
                     const delta = event.pixelDelta.y !== 0 ? -event.pixelDelta.y * 3.2 : -event.angleDelta.y / 120 * 64 * 0.9;
-                    sinkList.cancelFlick();
-                    const minY = sinkList.originY;
-                    const maxY = minY + Math.max(0, sinkList.contentHeight - sinkList.height);
-                    sinkList.contentY = Math.max(minY, Math.min(maxY, sinkList.contentY + delta));
+                    deviceList.cancelFlick();
+                    const minY = deviceList.originY;
+                    const maxY = minY + Math.max(0, deviceList.contentHeight - deviceList.height);
+                    deviceList.contentY = Math.max(minY, Math.min(maxY, deviceList.contentY + delta));
                     event.accepted = true;
                 }
             }
 
-                anchors {
-                    top: parent.top
-                    topMargin: 12
+            anchors {
+                top: parent.top
+                topMargin: 12
                 left: parent.left
                 right: parent.right
                 leftMargin: 14
@@ -101,14 +103,14 @@ Item {
             }
 
             delegate: Rectangle {
-                id: sinkRow
+                id: deviceRow
 
                 required property var modelData
-                readonly property bool active: popupRoot.audioService.outputIsActive(modelData)
+                readonly property bool active: popupRoot.audioService.deviceIsActive(modelData)
                 readonly property bool selectable: popupRoot.audioService.outputSelectable(modelData)
-                readonly property string secondaryText: popupRoot.audioService.outputSecondaryName(modelData)
+                readonly property string secondaryText: popupRoot.audioService.deviceSecondaryName(modelData)
 
-                width: sinkList.width
+                width: deviceList.width
                 height: secondaryText.length > 0 ? 56 : 48
                 radius: height / 2
                 color: active ? popupRoot.rowBgActive : (rowHover.hovered ? popupRoot.rowBgHover : popupRoot.rowBg)
@@ -190,13 +192,16 @@ Item {
 
                 MouseArea {
                     anchors.fill: parent
-                    enabled: sinkRow.selectable
-                    cursorShape: sinkRow.selectable ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    enabled: deviceRow.selectable
+                    cursorShape: deviceRow.selectable ? Qt.PointingHandCursor : Qt.ArrowCursor
                     scrollGestureEnabled: false
                     onWheel: wheel => { wheel.accepted = false; }
                     onClicked: {
-                        popupRoot.audioService.setAudioOutput(modelData);
-                        popupRoot.sinkChosen();
+                        if (popupRoot.input)
+                            popupRoot.audioService.setAudioInput(modelData);
+                        else
+                            popupRoot.audioService.setAudioOutput(modelData);
+                        popupRoot.deviceChosen();
                     }
                 }
 
@@ -231,10 +236,14 @@ Item {
         }
 
         Text {
-            visible: popupRoot.audioService.outputChoices.length === 0
-            anchors.centerIn: sinkList
-            text: popupRoot.audioService.deviceChoices.some(choice => !choice.input && popupRoot.audioService.outputSelectable(choice))
-                ? "No visible output devices" : "No output devices found"
+            visible: popupRoot.choices.length === 0
+            anchors.centerIn: deviceList
+            text: {
+                const direction = popupRoot.input ? "input" : "output";
+                const hasDevices = popupRoot.audioService.deviceChoices.some(choice =>
+                    !!choice.input === popupRoot.input && popupRoot.audioService.outputSelectable(choice));
+                return hasDevices ? "No visible " + direction + " devices" : "No " + direction + " devices found";
+            }
             color: Theme.textDim
             font.family: Theme.fontUi
             font.pixelSize: 11

@@ -26,7 +26,6 @@ FocusScope {
     property bool wifiPageOpen: false
     property bool bluetoothPageOpen: false
     property bool displaysPageOpen: false
-    property bool audioOutputPopupOpen: false
     property real reveal: 0
     readonly property alias inputRegion: inputRegion
     readonly property bool inputActive: reveal > 0.03
@@ -37,7 +36,7 @@ FocusScope {
     readonly property real attachTop: Theme.qsAttachTop
     readonly property real attachRight: 0
     readonly property bool submenuOpen: root.wifiPageOpen || root.bluetoothPageOpen || root.displaysPageOpen
-    readonly property real audioOutputPopupOverflow: root.audioOutputPopupOpen ? dashboard.audioOutputPopupOverflow : 0
+    readonly property bool audioDevicePopupOpen: dashboard.audioDevicePopupOpen
     readonly property real popupSurfaceOriginX: root.x + motionFrame.x
     readonly property real popupSurfaceOriginY: root.y + motionFrame.y
     readonly property real revealProgress: reveal
@@ -70,13 +69,13 @@ FocusScope {
             wifiPageOpen = false;
             bluetoothPageOpen = false;
             displaysPageOpen = false;
-            audioOutputPopupOpen = false;
+            dashboard.audioDevicePopupOpen = false;
             dashboard.powerMenuOpen = false;
         }
     }
     state: open ? "open" : ""
     implicitWidth: root.bodyWidth + root.fuseLeftOverhang
-    implicitHeight: root.bodyHeight + root.fuseBottomOverhang + root.audioOutputPopupOverflow
+    implicitHeight: root.bodyHeight + root.fuseBottomOverhang + dashboard.audioDevicePopupOverflow
     width: implicitWidth
     height: implicitHeight
     visible: reveal > 0.001
@@ -143,7 +142,7 @@ FocusScope {
             anchors.right: parent.right
             width: Math.max(1, root.clipSurfaceWidth)
             height: Math.max(1, root.bodyHeight + root.fuseBottomOverhang)
-            clip: !root.audioOutputPopupOpen
+            clip: !root.audioDevicePopupOpen
 
             HoverHandler {
                 id: panelHover
@@ -372,7 +371,7 @@ FocusScope {
                         id: stackContainer
 
                         Layout.fillWidth: true
-                        clip: !root.audioOutputPopupOpen
+                        clip: !root.audioDevicePopupOpen
                         implicitHeight: {
                             if (root.wifiPageOpen)
                                 return wifiPageView.implicitHeight;
@@ -392,10 +391,6 @@ FocusScope {
                             width: parent.width
                             viewportHeight: root.parent ? root.parent.height : root.height
                             popupParent: motionFrame
-                            audioOutputPopupOpen: root.audioOutputPopupOpen
-                            onAudioOutputPopupRequest: open => {
-                                return root.audioOutputPopupOpen = open;
-                            }
                             x: root.submenuOpen ? -parent.width - 15 : 0
                             opacity: root.submenuOpen ? 0 : 1
                             notificationStore: root.notificationStore
@@ -412,18 +407,18 @@ FocusScope {
                             hasPerformanceProfile: root.powerProfileService.hasPerformanceProfile
                             suspendAvailable: root.platformService.hasSuspendAdapter
                             onWifiPageRequested: {
-                                root.audioOutputPopupOpen = false;
+                                dashboard.audioDevicePopupOpen = false;
                                 root.wifiPageOpen = true;
                                 root.bluetoothPageOpen = false;
                             }
                             onBluetoothPageRequested: {
-                                root.audioOutputPopupOpen = false;
+                                dashboard.audioDevicePopupOpen = false;
                                 root.bluetoothPageOpen = true;
                                 root.wifiPageOpen = false;
                                 root.displaysPageOpen = false;
                             }
                             onDisplaysPageRequested: {
-                                root.audioOutputPopupOpen = false;
+                                dashboard.audioDevicePopupOpen = false;
                                 root.displaysPageOpen = true;
                                 root.wifiPageOpen = false;
                                 root.bluetoothPageOpen = false;

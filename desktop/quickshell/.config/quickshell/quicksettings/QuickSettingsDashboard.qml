@@ -24,16 +24,17 @@ Item {
     required property string powerMode
     required property real viewportHeight
     property Item popupParent: root
-    property bool audioOutputPopupOpen: false
+    property bool audioDevicePopupOpen: false
+    property bool showAudioInputs: false
     property bool powerMenuOpen: false
-    readonly property bool popupLayerOpen: root.powerMenuOpen || root.audioOutputPopupOpen
-    readonly property real audioOutputPopupGap: 10
-    readonly property real audioOutputPopupBottom: audioOutputPopup.y + audioOutputPopup.height
-    readonly property real audioOutputPopupTopInViewport: mapToItem(null, 0, volumeRow.y + volumeRow.height + audioOutputPopupGap).y
-    readonly property real audioOutputPopupMaxHeight: Math.max(180, viewportHeight - audioOutputPopupTopInViewport - Theme.borderSize - 12)
-    readonly property real audioOutputPopupOverflow: root.audioOutputPopupOpen ? Math.max(0, audioOutputPopupBottom - root.implicitHeight + 12) : 0
-    readonly property real audioOutputPopupSurfaceX: root.popupSurfaceOriginX + root.mapToItem(root.popupParent, audioOutputPopup.x, audioOutputPopup.y).x
-    readonly property real audioOutputPopupSurfaceY: root.popupSurfaceOriginY + root.mapToItem(root.popupParent, audioOutputPopup.x, audioOutputPopup.y).y
+    readonly property bool popupLayerOpen: root.powerMenuOpen || root.audioDevicePopupOpen
+    readonly property Item audioDevicePopupAnchor: showAudioInputs ? microphoneRow : volumeRow
+    readonly property real audioDevicePopupBottom: audioDevicePopup.y + audioDevicePopup.height
+    readonly property real audioDevicePopupTopInViewport: mapToItem(null, 0, audioDevicePopup.y).y
+    readonly property real audioDevicePopupMaxHeight: Math.max(68, viewportHeight - audioDevicePopupTopInViewport - Theme.borderSize - 12)
+    readonly property real audioDevicePopupOverflow: root.audioDevicePopupOpen ? Math.max(0, audioDevicePopupBottom - root.implicitHeight + 12) : 0
+    readonly property real audioDevicePopupSurfaceX: root.popupSurfaceOriginX + root.mapToItem(root.popupParent, audioDevicePopup.x, audioDevicePopup.y).x
+    readonly property real audioDevicePopupSurfaceY: root.popupSurfaceOriginY + root.mapToItem(root.popupParent, audioDevicePopup.x, audioDevicePopup.y).y
     readonly property real powerMenuSurfaceX: root.popupSurfaceOriginX + root.mapToItem(root.popupParent, powerMenu.x, powerMenu.y).x
     readonly property real powerMenuSurfaceY: root.popupSurfaceOriginY + root.mapToItem(root.popupParent, powerMenu.x, powerMenu.y).y
     readonly property real appVolumeListTopInViewport: mapToItem(null, 0, controlsColumn.y + applicationVolumeList.y).y
@@ -44,8 +45,17 @@ Item {
     signal displaysPageRequested
     signal settingsRequested
     signal powerModeChangeRequested(string mode)
-    signal audioOutputPopupRequest(bool open)
     signal powerActionRequested(string actionId)
+
+    function toggleAudioDevicePopup(input) {
+        powerMenuOpen = false;
+        if (audioDevicePopupOpen && showAudioInputs === input) {
+            audioDevicePopupOpen = false;
+        } else {
+            showAudioInputs = input;
+            audioDevicePopupOpen = true;
+        }
+    }
 
     function powerModeLabel() {
         if (powerMode === "power-saver")
@@ -213,7 +223,7 @@ Item {
                     cursorShape: Qt.ArrowCursor
                     onClicked: {
                         root.powerMenuOpen = false;
-                        root.audioOutputPopupRequest(false);
+                        root.audioDevicePopupOpen = false;
                         root.settingsRequested();
                     }
                 }
@@ -326,7 +336,7 @@ Item {
                     cursorShape: Qt.ArrowCursor
                     onClicked: {
                         root.powerMenuOpen = false;
-                        root.audioOutputPopupRequest(false);
+                        root.audioDevicePopupOpen = false;
                         root.powerActionRequested("logout");
                     }
                 }
@@ -378,7 +388,7 @@ Item {
                     cursorShape: Qt.ArrowCursor
                     onClicked: {
                         root.powerMenuOpen = false;
-                        root.audioOutputPopupRequest(false);
+                        root.audioDevicePopupOpen = false;
                         root.powerActionRequested("lock");
                     }
                 }
@@ -433,7 +443,7 @@ Item {
                     cursorShape: Qt.ArrowCursor
                     onClicked: {
                         if (!root.powerMenuOpen)
-                            root.audioOutputPopupRequest(false);
+                            root.audioDevicePopupOpen = false;
 
                         root.powerMenuOpen = !root.powerMenuOpen;
                     }
@@ -559,13 +569,13 @@ Item {
                 Layout.fillWidth: true
                 backgroundRadius: 18
                 surfaceVisible: false
-                z: root.audioOutputPopupOpen ? 100 : 0
+                z: actionButtonActive ? 100 : 0
                 iconOverride: volIconComponent
                 label: ""
                 value: root.audioService.volumePercent / 100
                 muted: root.audioService.muted
                 showActionButton: true
-                actionButtonActive: root.audioOutputPopupOpen
+                actionButtonActive: root.audioDevicePopupOpen && !root.showAudioInputs
                 actionIconText: "󰅂"
                 actionIconOffsetX: 1
                 stepSize: root.audioService.volumeStepPercent / 100
@@ -578,10 +588,28 @@ Item {
                     if (!dragging)
                         root.audioService.refresh();
                 }
-                onActionClicked: {
-                    root.powerMenuOpen = false;
-                    root.audioOutputPopupRequest(!root.audioOutputPopupOpen);
-                }
+                onActionClicked: root.toggleAudioDevicePopup(false)
+            }
+
+            Widgets.QuickSettingsSliderRow {
+                id: microphoneRow
+
+                Layout.fillWidth: true
+                backgroundRadius: 18
+                surfaceVisible: false
+                z: actionButtonActive ? 100 : 0
+                iconText: muted ? "󰍭" : "󰍬"
+                value: root.audioService.inputVolumePercent / 100
+                muted: root.audioService.inputMuted
+                showMute: !!root.audioService.sourceAudio
+                showActionButton: true
+                actionButtonActive: root.audioDevicePopupOpen && root.showAudioInputs
+                actionIconOffsetX: 1
+                stepSize: root.audioService.volumeStepPercent / 100
+                emitInterval: 0
+                onMuteClicked: root.audioService.toggleInputMute()
+                onSliderMoved: value => root.audioService.setInputVolumePercent(value * 100)
+                onActionClicked: root.toggleAudioDevicePopup(true)
             }
 
             Widgets.MediaControlsRow {
@@ -643,64 +671,65 @@ Item {
     }
 
     Item {
-        visible: root.audioOutputPopupOpen
+        visible: root.audioDevicePopupOpen
         // The popup can extend below the dashboard. Keep it outside the
         // dashboard's stacked pages so its entire surface receives input.
         parent: root.popupParent
         x: root.mapToItem(parent, 0, 0).x
         y: root.mapToItem(parent, 0, 0).y
         width: root.width
-        height: Math.max(root.implicitHeight, audioOutputPopupBottom + 12)
+        height: Math.max(root.implicitHeight, root.audioDevicePopupBottom + 12)
         z: 180
 
         MouseArea {
             x: 0
             y: 0
             width: parent.width
-            height: Math.max(0, Math.round(audioOutputPopup.y))
+            height: Math.max(0, Math.round(audioDevicePopup.y))
             cursorShape: Qt.ArrowCursor
-            onClicked: root.audioOutputPopupRequest(false)
+            onClicked: root.audioDevicePopupOpen = false
         }
 
         MouseArea {
             x: 0
-            y: Math.max(0, Math.round(audioOutputPopup.y))
-            width: Math.max(0, Math.round(audioOutputPopup.x))
-            height: Math.max(0, Math.round(audioOutputPopup.height))
+            y: Math.max(0, Math.round(audioDevicePopup.y))
+            width: Math.max(0, Math.round(audioDevicePopup.x))
+            height: Math.max(0, Math.round(audioDevicePopup.height))
             cursorShape: Qt.ArrowCursor
-            onClicked: root.audioOutputPopupRequest(false)
+            onClicked: root.audioDevicePopupOpen = false
         }
 
         MouseArea {
-            x: Math.round(audioOutputPopup.x + audioOutputPopup.width)
-            y: Math.max(0, Math.round(audioOutputPopup.y))
-            width: Math.max(0, Math.round(parent.width - (audioOutputPopup.x + audioOutputPopup.width)))
-            height: Math.max(0, Math.round(audioOutputPopup.height))
+            x: Math.round(audioDevicePopup.x + audioDevicePopup.width)
+            y: Math.max(0, Math.round(audioDevicePopup.y))
+            width: Math.max(0, Math.round(parent.width - (audioDevicePopup.x + audioDevicePopup.width)))
+            height: Math.max(0, Math.round(audioDevicePopup.height))
             cursorShape: Qt.ArrowCursor
-            onClicked: root.audioOutputPopupRequest(false)
+            onClicked: root.audioDevicePopupOpen = false
         }
 
         MouseArea {
             x: 0
-            y: Math.round(audioOutputPopupBottom)
+            y: Math.round(root.audioDevicePopupBottom)
             width: parent.width
-            height: Math.max(0, Math.round(parent.height - audioOutputPopupBottom))
+            height: Math.max(0, Math.round(parent.height - root.audioDevicePopupBottom))
             cursorShape: Qt.ArrowCursor
-            onClicked: root.audioOutputPopupRequest(false)
+            onClicked: root.audioDevicePopupOpen = false
         }
 
         Widgets.AudioOutputPopup {
-            id: audioOutputPopup
+            id: audioDevicePopup
 
             audioService: root.audioService
-            surfaceX: root.audioOutputPopupSurfaceX
-            surfaceY: root.audioOutputPopupSurfaceY
+            surfaceX: root.audioDevicePopupSurfaceX
+            surfaceY: root.audioDevicePopupSurfaceY
             targetScreen: root.targetScreen
-            maxPopupHeight: root.audioOutputPopupMaxHeight
+            maxPopupHeight: root.audioDevicePopupMaxHeight
             x: Math.max(0, Math.round((root.width - width) / 2))
-            y: volumeRow.y + volumeRow.height + root.audioOutputPopupGap
-            open: root.audioOutputPopupOpen
-            onSinkChosen: root.audioOutputPopupRequest(false)
+            y: controlsColumn.y + root.audioDevicePopupAnchor.y + root.audioDevicePopupAnchor.height + 10
+            input: root.showAudioInputs
+            open: root.audioDevicePopupOpen
+            onDeviceChosen: root.audioDevicePopupOpen = false
         }
     }
 }
