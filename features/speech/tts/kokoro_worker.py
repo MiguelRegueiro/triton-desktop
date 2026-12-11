@@ -24,6 +24,8 @@ VOICES = {
 SPEEDS = {"0.75": 0.75, "1": 1.0, "1.25": 1.25, "1.5": 1.5, "1.75": 1.75, "2": 2.0,
           "-25%": 0.75, "+0%": 1.0, "+25%": 1.25, "+50%": 1.5, "+75%": 1.75, "+100%": 2.0}
 MIN_CUDA_VRAM_MIB = 3 * 1024
+PHONEME_BATCH_SIZE = 200
+LOW_MEMORY_BATCH_SIZE = 100
 
 
 def reply(**payload):
@@ -60,10 +62,41 @@ def use_openvino(ort):
     return preference != "cpu" and preference != "cuda" and "OpenVINOExecutionProvider" in ort.get_available_providers()
 
 
+def is_memory_error(error):
+    message = str(error).lower()
+    return isinstance(error, MemoryError) or any(
+        marker in message
+        for marker in (
+            "failed to allocate memory",
+            "out of memory",
+            "cuda_error_out_of_memory",
+            "is smaller than requested bytes",
+            "failed to find a free memory block",
+        )
+    )
+
+
 def main():
     import onnxruntime as ort
     import soundfile as sf
     from kokoro_onnx import Kokoro
+    from kokoro_onnx.chunker import split_phonemes
+
+    class BatchedKokoro(Kokoro):
+        phoneme_batch_size = PHONEME_BATCH_SIZE
+
+        def _split_phonemes(self, phonemes):
+            # Keep each inference bounded while Kokoro handles punctuation and pauses.
+            return split_phonemes(phonemes, self.phoneme_batch_size)
+
+        def synthesize(self, text, voice, language):
+            try:
+                return self.create(text, voice=voice, speed=1.0, lang=language)
+            except Exception as error:
+                if self.phoneme_batch_size == LOW_MEMORY_BATCH_SIZE or not is_memory_error(error):
+                    raise
+            self.phoneme_batch_size = LOW_MEMORY_BATCH_SIZE
+            return self.create(text, voice=voice, speed=1.0, lang=language)
 
     if use_cuda(ort):
         providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
@@ -91,7 +124,7 @@ def main():
         if primary_provider != "OpenVINOExecutionProvider":
             raise
         session = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
-    model = Kokoro.from_session(session, str(ROOT / ".kokoro-model" / "voices-v1.0.bin"))
+    model = BatchedKokoro.from_session(session, str(ROOT / ".kokoro-model" / "voices-v1.0.bin"))
     active_provider = session.get_providers()[0]
     reply(ready=True, provider=active_provider)
 
@@ -107,7 +140,7 @@ def main():
             # Kokoro's native speed parameter changes the prosody model and
             # becomes muddy above 1x.  Generate clear, natural speech first;
             # then apply a transparent time stretch plus loudness normalization.
-            samples, sample_rate = model.create(request["text"], voice=voice, speed=1.0, lang=language)
+            samples, sample_rate = model.synthesize(request["text"], voice, language)
             with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as temporary:
                 wav_path = Path(temporary.name)
             try:
@@ -122,11 +155,8 @@ def main():
                 wav_path.unlink(missing_ok=True)
             reply(ok=True)
         except Exception as error:
-            message = str(error)
-            retry_on_cpu = active_provider != "CPUExecutionProvider" and any(
-                marker in message.lower() for marker in ("failed to allocate memory", "out of memory", "cuda_error_out_of_memory")
-            )
-            reply(ok=False, error=message, retry_on_cpu=retry_on_cpu)
+            retry_on_cpu = active_provider != "CPUExecutionProvider" and is_memory_error(error)
+            reply(ok=False, error=str(error), retry_on_cpu=retry_on_cpu)
 
 
 if __name__ == "__main__":
