@@ -8,6 +8,7 @@ QtObject {
     id: root
 
     property color accent: "#3f6fd5"
+    property bool classicBatteryIndicator: false
     readonly property color tileActiveBg: Qt.rgba(accent.r * 0.78, accent.g * 0.78, accent.b * 0.78, 1)
     readonly property color tileActiveBgHover: Qt.rgba(accent.r * 0.92, accent.g * 0.92, accent.b * 0.92, 1)
     readonly property color tileActiveBorder: Qt.rgba(accent.r, accent.g, accent.b, 0.42)
@@ -40,10 +41,16 @@ QtObject {
         return true;
     }
 
+    function setClassicBatteryIndicator(enabled: bool): void {
+        root.classicBatteryIndicator = enabled;
+        root.appearanceSettings.setValue("batteryIndicator", enabled ? "classic" : "pill");
+    }
+
     Component.onCompleted: {
         const saved = normalizeHex(root.appearanceSettings.value("accent", "#3f6fd5"));
         if (saved)
             root.accent = saved;
+        root.classicBatteryIndicator = root.appearanceSettings.value("batteryIndicator", "pill") === "classic";
     }
 
     property Settings appearanceSettings: Settings {

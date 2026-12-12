@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import QtQuick.Dialogs
+import "../components" as Components
 import "../quicksettings/QuickSettingsStyle.js" as QS
 import "../theme/Theme.js" as Theme
 import "../theme" as ThemePrefs
@@ -9,6 +10,59 @@ import "../theme" as ThemePrefs
 Item {
     id: root
     property real scrollbarRightOffset: 0
+
+    component BatteryStyleOption: RadioButton {
+        id: option
+
+        required property bool classic
+        required property Component preview
+
+        Layout.fillWidth: true
+        Layout.preferredHeight: 72
+        padding: 10
+        hoverEnabled: true
+        checked: ThemePrefs.AccentService.classicBatteryIndicator === classic
+        onClicked: ThemePrefs.AccentService.setClassicBatteryIndicator(classic)
+
+        indicator: null
+        background: Rectangle {
+            radius: 12
+            color: option.hovered ? QS.cardBgHover : QS.cardBg
+            border.width: option.checked || option.visualFocus ? 2 : 1
+            border.color: option.visualFocus ? Theme.textPrimary
+                : option.checked ? ThemePrefs.AccentService.accent : QS.cardBorder
+        }
+
+        HoverHandler {
+            cursorShape: Qt.PointingHandCursor
+        }
+
+        contentItem: Item {
+            Column {
+                anchors.centerIn: parent
+                spacing: 6
+
+                Item {
+                    width: parent.width
+                    height: 20
+
+                    Loader {
+                        anchors.centerIn: parent
+                        sourceComponent: option.preview
+                    }
+                }
+
+                Text {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: option.text
+                    color: Theme.textPrimary
+                    font.family: Theme.fontUi
+                    font.pixelSize: 13
+                    font.weight: option.checked ? Font.DemiBold : Font.Normal
+                }
+            }
+        }
+    }
 
     ColorDialog {
         id: colorPicker
@@ -144,6 +198,36 @@ Item {
                         }
                     }
 
+                }
+            }
+
+            Text {
+                Layout.bottomMargin: -6
+                text: "Battery indicator"
+                color: Theme.settingsSectionHeading.color
+                font.family: Theme.settingsSectionHeading.fontFamily
+                font.pixelSize: Theme.settingsSectionHeading.fontPixelSize
+                font.weight: Theme.settingsSectionHeading.fontWeight
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                BatteryStyleOption {
+                    classic: false
+                    text: "Percentage inside"
+                    preview: Component {
+                        Components.BatteryIcon { percent: 72 }
+                    }
+                }
+
+                BatteryStyleOption {
+                    classic: true
+                    text: "Percentage beside icon"
+                    preview: Component {
+                        Components.BatteryIcon.Classic { percent: 72 }
+                    }
                 }
             }
         }

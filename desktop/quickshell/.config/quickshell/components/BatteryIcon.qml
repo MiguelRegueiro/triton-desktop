@@ -6,6 +6,100 @@ import "../theme/Theme.js" as Theme
 Item {
     id: root
 
+    component Classic: Row {
+        id: classic
+
+        property int percent: 0
+        property bool charging: false
+        property bool full: false
+        readonly property color outlineColor: Qt.rgba(1, 1, 1, 0.9)
+        readonly property string bolt: "󱐋"
+
+        spacing: 4
+
+        Item {
+            width: 24
+            height: 12
+            anchors.verticalCenter: parent.verticalCenter
+
+            Rectangle {
+                id: classicBody
+                width: 21
+                height: parent.height
+                radius: 3
+                color: "transparent"
+                border.width: 1.5
+                border.color: classic.outlineColor
+
+                Rectangle {
+                    id: chargeArea
+                    anchors.fill: parent
+                    anchors.margins: 2.5
+                    radius: 1
+                    color: classic.charging && !classic.full ? Qt.rgba(0.18, 0.72, 0.36, 0.26) : "transparent"
+
+                    Rectangle {
+                        id: chargeFill
+                        width: parent.width * Math.max(0, Math.min(1, classic.percent / 100))
+                        height: parent.height
+                        radius: 1
+                        color: classic.charging || classic.full ? Theme.green
+                            : classic.percent <= Theme.batteryLowThreshold ? Theme.red : Theme.textPrimary
+
+                        Behavior on width {
+                            NumberAnimation { duration: Theme.batteryFillDuration }
+                        }
+                    }
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    visible: classic.charging
+                    text: classic.bolt
+                    font.family: Theme.fontIcons
+                    font.pixelSize: 8 + Theme.fontSizeDelta
+                    color: classic.outlineColor
+                }
+
+                Item {
+                    id: chargedBoltClip
+                    x: chargeArea.x
+                    width: chargeFill.width
+                    height: parent.height
+                    visible: classic.charging
+                    clip: true
+
+                    Text {
+                        x: (classicBody.width - width) / 2 - chargedBoltClip.x
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: classic.bolt
+                        font.family: Theme.fontIcons
+                        font.pixelSize: 8 + Theme.fontSizeDelta
+                        color: Qt.rgba(0, 0, 0, 0.9)
+                    }
+                }
+            }
+
+            Rectangle {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                width: 3
+                height: 5
+                radius: 1
+                color: classic.outlineColor
+            }
+        }
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: classic.percent + "%"
+            font.family: Theme.fontUi
+            font.pixelSize: 13 + Theme.fontSizeDelta
+            font.weight: Font.DemiBold
+            color: Theme.textPrimary
+        }
+    }
+
     property int percent: 0
     property bool charging: false
     property bool full: false

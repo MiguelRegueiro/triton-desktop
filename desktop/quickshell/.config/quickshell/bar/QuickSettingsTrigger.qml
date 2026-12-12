@@ -1,6 +1,9 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import "../components" as Components
 import "../theme/Theme.js" as Theme
+import "../theme" as ThemePrefs
 
 Rectangle {
     id: root
@@ -85,18 +88,29 @@ Rectangle {
             }
         }
 
-        Row {
+        Loader {
+            active: visible
             visible: root.batteryPercent >= 0
-            spacing: 4
             anchors.verticalCenter: parent.verticalCenter
+            sourceComponent: ThemePrefs.AccentService.classicBatteryIndicator ? classicBattery : pillBattery
 
-            Components.BatteryIcon {
-                anchors.verticalCenter: parent.verticalCenter
-                percent: root.batteryPercent
-                charging: root.batteryCharging
-                full: root.batteryFull
+            Component {
+                id: pillBattery
+                Components.BatteryIcon {
+                    percent: root.batteryPercent
+                    charging: root.batteryCharging
+                    full: root.batteryFull
+                }
             }
 
+            Component {
+                id: classicBattery
+                Components.BatteryIcon.Classic {
+                    percent: root.batteryPercent
+                    charging: root.batteryCharging
+                    full: root.batteryFull
+                }
+            }
         }
 
     }
