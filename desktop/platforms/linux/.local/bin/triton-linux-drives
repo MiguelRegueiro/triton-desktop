@@ -17,7 +17,7 @@ case "$action" in
         ;;
     open)
         [ "$#" -eq 1 ] || usage
-        exec gio open "$1"
+        exec kitty --detach -e elio "$1"
         ;;
     mount)
         [ "$#" -eq 1 ] || usage

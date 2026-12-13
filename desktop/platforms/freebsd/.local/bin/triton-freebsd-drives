@@ -9,7 +9,7 @@ case "$action" in
         ;;
     open)
         [ "$#" -eq 2 ] || exit 2
-        exec xdg-open "$2"
+        exec kitty --detach -e elio "$2"
         ;;
     mount)
         [ "$#" -eq 2 ] || exit 2
