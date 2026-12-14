@@ -43,7 +43,7 @@ On Fedora, you can keep `tuned-ppd` if it already supplies the PowerProfiles int
 
 ## Update
 
-Run `git pull` followed by `./install.sh update` from the checkout. This reapplies the saved group selection and links files added or moved since the previous deployment. Run `./install.sh setup` when you want to change groups or install the current profile dependencies. The Fish `up` abbreviation runs `triton-update` for system and application package updates. Update the desktop checkout separately.
+Run `git pull` followed by `./install.sh update` from the checkout. This reapplies the saved group selection and links files added or moved since the previous deployment. Run `./install.sh setup` when you want to change groups or install the current profile dependencies. The Fish `up` abbreviation expands to the system and application update commands for your machine so you can review or edit them before running them.
 
 ## Uninstall
 

@@ -21,14 +21,6 @@ EOF
 chmod +x "$tmp_dir/bin/uname" "$tmp_dir/bin/id" "$tmp_dir/bin/sudo"
 
 printf 'ID=cachyos\nID_LIKE="arch"\n' >"$tmp_dir/arch-release"
-: >"$tmp_dir/calls"
-HOME=$tmp_dir/home CALL_LOG=$tmp_dir/calls PATH="$tmp_dir/bin" \
-    TRITON_OS_RELEASE_FILE=$tmp_dir/arch-release "$repo_dir/desktop/scripts/.local/bin/triton-update"
-if [ "$(cat "$tmp_dir/calls")" != 'sudo pacman -Syu' ]; then
-    echo "Arch update did not use pacman safely when paru was unavailable." >&2
-    cat "$tmp_dir/calls" >&2
-    exit 1
-fi
 
 check_update() {
     platform=$1
@@ -43,8 +35,20 @@ check_update() {
         cat "$tmp_dir/calls" >&2
         exit 1
     fi
+
+    : >"$tmp_dir/calls"
+    commands=$(HOME=$tmp_dir/home CALL_LOG=$tmp_dir/calls PATH="$tmp_dir/bin" \
+        FAKE_PLATFORM=$platform TRITON_OS_RELEASE_FILE=$release \
+        "$repo_dir/desktop/scripts/.local/bin/triton-update" --print-commands)
+    expected_commands=$(printf '%s\n' "$expected" | awk 'NR > 1 { printf " && " } { printf "%s", $0 }')
+    if [ "$commands" != "$expected_commands" ] || [ -s "$tmp_dir/calls" ]; then
+        echo "Updater did not print the expected commands without executing them for $platform / $release." >&2
+        printf '%s\n' "$commands" >&2
+        exit 1
+    fi
 }
 
+check_update Linux "$tmp_dir/arch-release" 'sudo pacman -Syu'
 printf 'ID=fedora\n' >"$tmp_dir/fedora-release"
 check_update Linux "$tmp_dir/fedora-release" 'sudo dnf upgrade --refresh -y'
 printf 'ID=debian\n' >"$tmp_dir/debian-release"
@@ -67,5 +71,16 @@ if [ -s "$tmp_dir/calls" ] || ! grep -F 'Unsupported Linux distribution' "$tmp_d
     cat "$tmp_dir/error.log" >&2
     exit 1
 fi
+
+for tool in paru flatpak cargo cargo-install-update; do
+    cat >"$tmp_dir/bin/$tool" <<'EOF'
+#!/bin/sh
+printf '%s %s\n' "${0##*/}" "$*" >>"$CALL_LOG"
+EOF
+    chmod +x "$tmp_dir/bin/$tool"
+done
+check_update Linux "$tmp_dir/arch-release" 'paru -Syu
+flatpak update -y
+cargo install-update -a'
 
 echo "Distribution-aware updater checks passed."

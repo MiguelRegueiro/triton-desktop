@@ -13,9 +13,11 @@ end
 functions -q fzf_key_bindings; and fzf_key_bindings
 
 
-# The shared updater detects the native package manager and skips optional tools
-# that are not installed on this machine.
-abbr -a up triton-update
+# Show the update commands in the command line so they can be reviewed or edited.
+function __triton_update_commands
+    command triton-update --print-commands 2>/dev/null
+end
+abbr -a up --function __triton_update_commands
 
 fish_add_path $HOME/.local/bin
 

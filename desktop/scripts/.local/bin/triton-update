@@ -1,13 +1,35 @@
 #!/bin/sh
 set -eu
 
+case "$#:${1:-}" in
+    0:) print_commands=no ;;
+    1:--print-commands) print_commands=yes ;;
+    *)
+        echo "Usage: triton-update [--print-commands]" >&2
+        exit 2
+        ;;
+esac
+
+command_separator=
+run_update_command() {
+    if [ "$print_commands" = yes ]; then
+        # All command names and arguments below are fixed shell words.
+        printf '%s%s' "$command_separator" "$1"
+        shift
+        printf ' %s' "$@"
+        command_separator=' && '
+    else
+        "$@"
+    fi
+}
+
 run_as_root() {
     if [ "$(id -u)" -eq 0 ]; then
-        "$@"
+        run_update_command "$@"
     elif command -v sudo >/dev/null 2>&1; then
-        sudo "$@"
+        run_update_command sudo "$@"
     elif command -v doas >/dev/null 2>&1; then
-        doas "$@"
+        run_update_command doas "$@"
     else
         echo "System updates require sudo or doas." >&2
         return 1
@@ -31,7 +53,7 @@ case "$platform" in
             *fedora*) run_as_root dnf upgrade --refresh -y ;;
             *arch*|*cachyos*)
                 if command -v paru >/dev/null 2>&1; then
-                    paru -Syu
+                    run_update_command paru -Syu
                 else
                     run_as_root pacman -Syu
                 fi
@@ -49,8 +71,12 @@ esac
 
 # User-scoped integrations are updated only when their own tools are present.
 if command -v flatpak >/dev/null 2>&1; then
-    flatpak update -y
+    run_update_command flatpak update -y
 fi
 if command -v cargo-install-update >/dev/null 2>&1; then
-    cargo install-update -a
+    run_update_command cargo install-update -a
+fi
+
+if [ "$print_commands" = yes ]; then
+    printf '\n'
 fi
