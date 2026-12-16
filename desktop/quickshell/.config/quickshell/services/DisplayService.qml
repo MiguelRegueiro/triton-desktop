@@ -68,6 +68,9 @@ Item {
     function setScale(output, scale) {
         run("scale", output, String(scale));
     }
+    function setBitDepth(output, bitDepth) {
+        run("bit-depth", output, bitDepth);
+    }
     function setWorkspaceAssignments(assignments) {
         run("workspace-assignments", JSON.stringify(assignments));
     }

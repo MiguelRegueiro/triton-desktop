@@ -3,25 +3,27 @@ import QtQuick.Layouts
 import QtQuick.Controls.Basic as Controls
 pragma ComponentBehavior: Bound
 import "../../theme/Theme.js" as Theme
+import "../../theme" as ThemePrefs
 import "../QuickSettingsStyle.js" as QS
 
 Rectangle {
     id: root
 
     required property string label
-    required property string valueText
-    required property var options
+    property string valueText: ""
+    property var options: []
     property string currentValue: ""
+    property bool visibilityToggle: false
     property bool busy: false
     property bool openBelow: false
-    property bool embedded: false
+    property alias action: actionLoader.sourceComponent
     signal chosen(string value)
 
     Layout.fillWidth: true
     Layout.preferredHeight: 56
-    color: embedded ? "transparent" : QS.cardBg
+    color: QS.cardBg
     radius: 16
-    border.width: embedded ? 0 : 1
+    border.width: 1
     border.color: QS.cardBorder
 
     onVisibleChanged: if (!visible) menu.close()
@@ -39,9 +41,15 @@ Rectangle {
             font.family: Theme.fontUi
             font.pixelSize: 13
         }
+        Loader {
+            id: actionLoader
+
+            visible: item !== null
+        }
         Rectangle {
             id: trigger
 
+            visible: !root.visibilityToggle
             Layout.preferredWidth: 194
             Layout.preferredHeight: 38
             radius: 10
@@ -90,6 +98,40 @@ Rectangle {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: menu.opened ? menu.close() : menu.open()
             }
+        }
+        Controls.Button {
+            id: eyeButton
+
+            readonly property bool barShown: root.currentValue === "shown"
+            readonly property string actionText: (barShown ? "Hide " : "Show ") + root.label.toLowerCase()
+
+            visible: root.visibilityToggle
+            Layout.preferredWidth: 42
+            Layout.preferredHeight: 38
+            enabled: !root.busy
+            hoverEnabled: true
+            Accessible.name: actionText
+            Accessible.description: root.currentValue === "mixed" ? "Some secondary top bars are shown" : ""
+            Controls.ToolTip.visible: hovered
+            Controls.ToolTip.delay: 450
+            Controls.ToolTip.text: actionText
+            onClicked: root.chosen(barShown ? "hidden" : "shown")
+
+            background: Rectangle {
+                radius: 10
+                color: eyeButton.hovered ? QS.chipBgHover : QS.chipBg
+                border.width: 1
+                border.color: eyeButton.visualFocus ? ThemePrefs.AccentService.accent : QS.chipBorder
+            }
+            contentItem: Text {
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: eyeButton.barShown ? "󰈈" : root.currentValue === "mixed" ? "󰛐" : "󰈉"
+                color: eyeButton.enabled ? Theme.textPrimary : Theme.textDim
+                font.family: Theme.fontIcons
+                font.pixelSize: 18
+            }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
     }
 

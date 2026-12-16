@@ -8,7 +8,7 @@ config_home="${XDG_CONFIG_HOME:-$HOME/.config}"
 state_dir="$config_home/hypr-local"
 state_file="$state_dir/displays.json"
 
-default_state='{"mode":"extend","primary":"","positions":{},"transforms":{},"outputModes":{},"scales":{}}'
+default_state='{"mode":"extend","primary":"","positions":{},"transforms":{},"outputModes":{},"scales":{},"bitDepths":{}}'
 
 state() {
     if [ -r "$state_file" ] && jq -e . "$state_file" >/dev/null 2>&1; then
@@ -44,12 +44,13 @@ update_secondary_bar_state() {
 }
 
 save_state() {
-    install -d -m 700 "$state_dir"
+    install -d -m 700 "$state_dir" || return 1
     local temporary
-    temporary="$(mktemp "$state_dir/displays.json.XXXXXX")"
-    cat >"$temporary"
-    chmod 600 "$temporary"
-    mv "$temporary" "$state_file"
+    temporary="$(mktemp "$state_dir/displays.json.XXXXXX")" || return 1
+    if ! cat >"$temporary" || ! chmod 600 "$temporary" || ! mv "$temporary" "$state_file"; then
+        rm -f "$temporary"
+        return 1
+    fi
 }
 
 monitors() {
@@ -127,19 +128,38 @@ monitor_expression() {
     local output="$1"
     local position="$2"
     local mirror="${3:-}"
-    local transform requested_mode
-    transform="$(state | jq -r --arg output "$output" '.transforms[$output] // 0')"
-    requested_mode="$(state | jq -r --arg output "$output" '.outputModes[$output] // ""')"
-    if [ -z "$requested_mode" ]; then
-        requested_mode="preferred"
-    fi
-    printf 'hl.monitor({ output = %s, mode = %s, position = %s, scale = %s, transform = %s, mirror = %s })' \
+    local transform requested_mode bit_depth
+    read -r transform requested_mode bit_depth < <(state | jq -r --arg output "$output" '
+        [.transforms[$output] // 0, (.outputModes[$output] | select(. != "") // "preferred"),
+         (if .bitDepths[$output] == 10 then 10 else 8 end)] | @tsv') || return 1
+    printf 'hl.monitor({ output = %s, mode = %s, position = %s, scale = %s, transform = %s, mirror = %s, bitdepth = %s })' \
         "$(lua_string "$output")" "$(lua_string "$requested_mode")" "$(lua_string "$position")" \
-        "$(scale_for "$output")" "$transform" "$(lua_string "$mirror")"
+        "$(scale_for "$output")" "$transform" "$(lua_string "$mirror")" "$bit_depth"
 }
 
 apply_monitor() {
     hyprctl eval "$(monitor_expression "$@")" >/dev/null
+}
+
+monitor_bit_depths() {
+    monitors | jq 'map(.bitDepth = ((.currentFormat // "") |
+        if test("(2101010|1010102)$") then 10
+        elif endswith("8888") then 8
+        else null end))'
+}
+
+apply_live_bit_depth() {
+    local monitor="$1" depth="$2" expression result
+    # Keep the live mode and arrangement, even when the profile has no saved layout.
+    expression="$(jq -r --argjson depth "$depth" '
+        "\(.width)x\(.height)@\(.refreshRate)" as $mode |
+        "\(.x)x\(.y)" as $position |
+        (.mirrorOf // "none" | if . == "none" then "" else . end) as $mirror |
+        "hl.monitor({ output = \(.name | @json), mode = \($mode | @json),
+            position = \($position | @json), scale = \(.scale), transform = \(.transform // 0),
+            mirror = \($mirror | @json), bitdepth = \($depth),
+            cm = \((.colorManagementPreset // "srgb") | @json) })"' <<<"$monitor")" || return 1
+    result="$(hyprctl eval "$expression")" && [ "$result" = ok ]
 }
 
 valid_layout() {
@@ -335,7 +355,7 @@ apply() {
 
 status() {
     local current config configured=false primary actual_mode ranges
-    current="$(monitors)"
+    current="$(monitor_bit_depths)"
     config="$(state)"
     [ -e "$state_file" ] && configured=true
     primary="$(jq -r '.primary // ""' <<<"$config")"
@@ -401,6 +421,17 @@ case "${1:-status}" in
         if jq -e 'length > 0' >/dev/null <<<"$ranges"; then
             apply_workspaces "$ranges" "$(jq -r '.primary' <<<"$profile")"
         fi
+        ;;
+    restore-bit-depths)
+        depths="$(state | jq '.bitDepths // {}')"
+        [ "$depths" != '{}' ] || exit 0
+        current="$(monitor_bit_depths)"
+        while IFS= read -r monitor; do
+            depth="$(jq -r '.savedBitDepth' <<<"$monitor")"
+            apply_live_bit_depth "$monitor" "$depth"
+        done < <(jq -c --argjson depths "$depths" '
+            .[] | select(.disabled != true) | .savedBitDepth = $depths[.name] |
+            select(.savedBitDepth == 8 or .savedBitDepth == 10)' <<<"$current")
         ;;
     workspace-assignments)
         [ "$#" -eq 2 ] || exit 2
@@ -566,6 +597,38 @@ case "${1:-status}" in
             '.scales[$output] = $scale | .positions = ((.positions // {}) + $positions)' <<<"$previous" | save_state
         apply_saved_change "$previous" "$2"
         ;;
+    bit-depth)
+        [ "$#" -eq 3 ] && [[ "$3" =~ ^(8|10)$ ]] || {
+            printf 'Usage: %s bit-depth OUTPUT [8|10]\n' "$0" >&2; exit 2;
+        }
+        current="$(monitor_bit_depths)"
+        if ! monitor="$(jq -ce --arg output "$2" '
+            .[] | select(.name == $output and .disabled != true and .bitDepth != null)' <<<"$current")"; then
+            printf 'Color depth is unavailable for display %s.\n' "$2" >&2
+            exit 2
+        fi
+        previous_depth="$(jq -r '.bitDepth' <<<"$monitor")"
+        if apply_live_bit_depth "$monitor" "$3"; then
+            # Hyprland applies monitor rules on a later frame and can fall back to 8-bit.
+            for attempt in {1..10}; do
+                if monitor_bit_depths | jq -e --argjson before "$monitor" --argjson depth "$3" '
+                    any(.[]; .name == $before.name and .disabled != true and .bitDepth == $depth and
+                        .width == $before.width and .height == $before.height and .refreshRate == $before.refreshRate)
+                    ' >/dev/null; then
+                    if state | jq --arg output "$2" --argjson depth "$3" '.bitDepths[$output] = $depth' | save_state; then
+                        exit 0
+                    fi
+                    apply_live_bit_depth "$monitor" "$previous_depth" || true
+                    printf 'Could not save color depth for display %s.\n' "$2" >&2
+                    exit 1
+                fi
+                sleep 0.1
+            done
+        fi
+        apply_live_bit_depth "$monitor" "$previous_depth" || true
+        printf 'Display %s could not switch to %s-bit at its current mode.\n' "$2" "$3" >&2
+        exit 1
+        ;;
     layout)
         [ -n "${2:-}" ] || { printf 'Usage: %s layout POSITIONS_JSON\n' "$0" >&2; exit 2; }
         current="$(monitors)"
@@ -599,7 +662,7 @@ case "${1:-status}" in
         esac
         ;;
     *)
-        printf 'Usage: %s [status|apply|restore|route-workspaces|workspace-assignments|workspace-number-style|secondary-bar|secondary-bar-item|mode|primary|transform|output-mode|scale|layout|reset-layout|dpms]\n' "$0" >&2
+        printf 'Usage: %s [status|apply|restore|route-workspaces|restore-bit-depths|workspace-assignments|workspace-number-style|secondary-bar|secondary-bar-item|mode|primary|transform|output-mode|scale|bit-depth|layout|reset-layout|dpms]\n' "$0" >&2
         exit 2
         ;;
 esac

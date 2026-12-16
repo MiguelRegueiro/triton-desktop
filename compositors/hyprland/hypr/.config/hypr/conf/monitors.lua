@@ -1,5 +1,9 @@
 -- Machine-local settings live outside Stow and never change the shared layout.
 local state_dir = (os.getenv("XDG_CONFIG_HOME") or (os.getenv("HOME") .. "/.config")) .. "/hypr-local"
+hl.on("config.reloaded", function()
+    hl.exec_cmd("~/.config/hypr/scripts/displayctl restore-bit-depths")
+end)
+
 local local_path = state_dir .. "/monitors.lua"
 local local_file = io.open(local_path, "r")
 if local_file then
