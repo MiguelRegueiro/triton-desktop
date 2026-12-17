@@ -200,16 +200,12 @@ resolve_icon() {
 
 rasterize_icon() {
     source_path="$1"
-    real_source="$(realpath "$source_path" 2>/dev/null || printf '%s' "$source_path")"
-    if stat_data="$(stat -Lc '%s:%Y' "$real_source" 2>/dev/null)"; then
-        :
-    elif stat_data="$(stat -f '%z:%m' "$real_source" 2>/dev/null)"; then
-        :
-    else
-        stat_data="unknown"
+    # Packages can preserve both size and modification time across upgrades.
+    cache_key="$(sha256sum < "$source_path" | awk '{ print $1 }')"
+    if [ -z "$cache_key" ]; then
+        printf '%s\n' "$source_path"
+        return
     fi
-
-    cache_key="$(printf '%s:%s\n' "$real_source" "$stat_data" | sha256sum | awk '{ print $1 }')"
     output_path="$cache_dir/$cache_key.png"
     if [ -s "$output_path" ]; then
         printf '%s\n' "$output_path"

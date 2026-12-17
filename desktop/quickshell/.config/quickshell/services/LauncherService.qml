@@ -28,7 +28,6 @@ Item {
     property var iconRasterCache: ({
     })
     property var pendingIconRasterCache: null
-    property var pendingIconRasterizations: []
     property bool iconRasterizationRunning: false
     property bool iconRasterApplyBlocked: false
     readonly property string genericIconFallback: "application-x-executable"
@@ -351,68 +350,27 @@ Item {
         root.applyIconRasterCache(root.pendingIconRasterCache);
     }
 
-    function canRasterizeIcon(iconName, source) {
-        return root.iconRasterKey(iconName, source).length > 0;
-    }
-
-    function hasPendingIconRasterization(key) {
-        for (const item of root.pendingIconRasterizations) {
-            if (item && item.key === key)
-                return true;
-
-        }
-        return false;
-    }
-
-    function queueIconRasterization(iconName, source) {
-        if (!root.canRasterizeIcon(iconName, source))
-            return;
-
-        const key = root.iconRasterKey(iconName, source);
-        if (root.iconRasterCache[key] !== undefined)
-            return;
-
-        if (root.hasPendingIconRasterization(key))
-            return;
-
-        root.pendingIconRasterizations = root.pendingIconRasterizations.concat([{
-            "key": key,
-            "icon": typeof iconName === "string" ? iconName.trim() : "",
-            "source": typeof source === "string" ? source : ""
-        }]);
-        root.processNextIconRasterization();
-    }
-
-    function queueIconRasterizations(entries) {
-        const values = Array.isArray(entries) ? entries : [];
-        for (const entry of values)
-            root.queueIconRasterization(entry.icon, entry.iconSource);
-
-    }
-
-    function processNextIconRasterization() {
-        if (root.iconRasterizationRunning || root.pendingIconRasterizations.length === 0)
-            return;
-
-        const items = root.pendingIconRasterizations.filter((item) => {
-            return item && typeof item.key === "string" && item.key.length > 0 && root.iconRasterCache[item.key] === undefined;
-        });
-        root.pendingIconRasterizations = [];
-        if (items.length === 0) {
-            Qt.callLater(root.processNextIconRasterization);
-            return;
-        }
-        if (typeof iconRasterProc === "undefined") {
-            Qt.callLater(root.processNextIconRasterization);
+    function refreshIconRasters() {
+        if (root.iconRasterizationRunning) {
+            iconRefreshTimer.restart();
             return;
         }
 
+        // A cached name can point to an older version of the installed icon.
+        // Keep it visible while the rasterizer checks the current source.
         const command = ["sh", Quickshell.shellPath("scripts/launcher-rasterize-icons.sh"), root.iconRasterCachePath];
-        for (const item of items) {
-            command.push(item.key);
-            command.push(item.icon);
-            command.push(item.source);
+        const seen = new Set();
+        for (const entry of root.usageOrderedEntries()) {
+            const key = root.iconRasterKey(entry.icon, entry.iconSource);
+            if (!key || seen.has(key))
+                continue;
+
+            seen.add(key);
+            command.push(key, (entry.icon || "").trim(), entry.iconSource || "");
         }
+        if (seen.size === 0)
+            return;
+
         iconRasterProc.command = command;
         root.iconRasterizationRunning = true;
         iconRasterProc.running = true;
@@ -512,6 +470,7 @@ Item {
     }
 
     function rebuildEntries() {
+        root.iconPathCache = ({});
         root.loading = true;
         root.lastError = "";
         const nextEntries = [];
@@ -528,9 +487,7 @@ Item {
         root.entries = nextEntries;
         root.entriesRevision += 1;
         root.rebuildUsageOrderedCache();
-        Qt.callLater(function() {
-            root.queueIconRasterizations(root.usageOrderedEntries());
-        });
+        iconRefreshTimer.restart();
         root.loading = false;
     }
 
@@ -796,14 +753,18 @@ Item {
         }
     }
 
+    Timer {
+        id: iconRefreshTimer
+
+        interval: 400
+        onTriggered: root.refreshIconRasters()
+    }
+
     Process {
         id: iconRasterProc
 
         onExited: {
-            const updated = ({
-            });
-            for (const cacheKey in root.iconRasterCache) updated[cacheKey] = root.iconRasterCache[cacheKey];
-
+            const updated = Object.assign({}, root.pendingIconRasterCache || root.iconRasterCache);
             const lines = iconRasterOut.text.split(/\r?\n/);
             let changed = false;
             for (const line of lines) {
@@ -813,7 +774,7 @@ Item {
 
                 const key = line.slice(0, separator);
                 const output = line.slice(separator + 1).trim();
-                if (key.length === 0 || output.length === 0)
+                if (key.length === 0 || output.length === 0 || updated[key] === output)
                     continue;
 
                 updated[key] = output;
@@ -823,7 +784,6 @@ Item {
                 root.applyIconRasterCache(updated);
 
             root.iconRasterizationRunning = false;
-            Qt.callLater(root.processNextIconRasterization);
         }
 
         stdout: StdioCollector {
