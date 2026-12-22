@@ -46,8 +46,8 @@ ShellRoot {
     }
 
     function showsBar(screen) {
-        return screen && (isShellScreen(screen) || (displayServiceState.mode === "extend"
-            && displayServiceState.secondaryBarFor(screen.name) !== "hidden"));
+        return screen && (isShellScreen(screen) || displayServiceState.mode === "extend")
+            && displayServiceState.secondaryBarFor(screen.name, isShellScreen(screen)) !== "hidden";
     }
 
     readonly property bool quickSettingsVisible: qsController.open
@@ -917,8 +917,7 @@ ShellRoot {
                 targetScreen: modelData
                 compositorService: compositorServiceState
                 showBar: root.showsBar(modelData)
-                secondaryItems: displayServiceState.secondaryBarItemsFor(modelData.name)
-                compact: !activeScreen
+                barItems: displayServiceState.secondaryBarItemsFor(modelData.name, activeScreen)
                 workspaceNumberStyle: displayServiceState.workspaceNumberStyle
                 pinnedWorkspaceIds: displayServiceState.workspaceRanges.length > 0 ? displayServiceState.pinnedWorkspaces(modelData.name) : activeScreen ? [1, 2, 3, 4, 5] : []
                 forceOverlay: showBar && fullscreenPanelChromeActive

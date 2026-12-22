@@ -20,10 +20,10 @@ Item {
     property var pendingPositions: null
     readonly property var selectedMonitor: displayService.monitors.find(m => m.name === (selectedOutput || displayService.primary)) || displayService.monitors[0] || null
     readonly property bool selectedIsPrimary: selectedMonitor !== null && selectedMonitor.name === displayService.primary
-    readonly property bool selectedHasSecondaryBar: selectedMonitor !== null && !selectedMonitor.disabled && !selectedIsPrimary
-        && displayService.mode === "extend" && displayService.displayCount > 1
+    readonly property bool selectedCanShowBar: selectedMonitor !== null && !selectedMonitor.disabled
+        && (selectedIsPrimary || displayService.mode === "extend")
     readonly property bool selectedHasColorDepth: !!selectedMonitor?.bitDepth && !selectedMonitor.disabled
-    readonly property bool selectedBarVisible: selectedHasSecondaryBar
+    readonly property bool selectedBarVisible: selectedCanShowBar
         && displayService.secondaryBarFor(selectedMonitor.name) !== "hidden"
     property bool editingBarItems: false
     onSelectedBarVisibleChanged: {
@@ -708,13 +708,13 @@ Item {
 
             Controls.Button {
                 id: barItemsButton
+                implicitWidth: 42
                 implicitHeight: 38
-                leftPadding: 14
-                rightPadding: 14
-                spacing: 8
                 hoverEnabled: true
-                text: "Top bar items"
-                Accessible.description: root.editingBarItems ? "Collapse top bar items" : "Expand top bar items"
+                Accessible.name: root.editingBarItems ? "Close top bar editor" : "Customize top bar"
+                Controls.ToolTip.visible: hovered
+                Controls.ToolTip.delay: 450
+                Controls.ToolTip.text: Accessible.name
                 onClicked: root.editingBarItems = !root.editingBarItems
 
                 background: Rectangle {
@@ -723,22 +723,15 @@ Item {
                     border.width: 1
                     border.color: barItemsButton.visualFocus ? ThemePrefs.AccentService.accent : QS.chipBorder
                 }
-                contentItem: RowLayout {
-                    spacing: barItemsButton.spacing
-                    Text {
-                        Layout.fillWidth: true
-                        text: barItemsButton.text
-                        color: Theme.textPrimary
-                        font.family: Theme.fontUi
-                        font.pixelSize: 13
-                    }
-                    Text {
-                        text: root.editingBarItems ? "󰅃" : "󰅀"
-                        color: Theme.textDim
-                        font.family: Theme.fontIcons
-                        font.pixelSize: 14
-                    }
+                contentItem: Text {
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    text: "󰒓"
+                    color: root.editingBarItems ? ThemePrefs.AccentService.accent : Theme.textPrimary
+                    font.family: Theme.fontIcons
+                    font.pixelSize: 18
                 }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
             }
         }
         GridLayout {
@@ -789,7 +782,7 @@ Item {
                 onChosen: scale => root.displayService.setScale(root.selectedMonitor.name, scale)
             }
             DisplayOptionRow {
-                Layout.columnSpan: root.selectedHasSecondaryBar ? 1 : displayOptions.columns
+                Layout.columnSpan: root.selectedCanShowBar ? 1 : displayOptions.columns
                 label: "Color depth"
                 currentValue: root.selectedMonitor?.bitDepth ? String(root.selectedMonitor.bitDepth) : ""
                 valueText: currentValue + "-bit"
@@ -808,7 +801,7 @@ Item {
                 currentValue: root.selectedBarVisible ? "shown" : "hidden"
                 action: root.selectedBarVisible ? barItemsAction : null
                 busy: root.displayService.busy
-                visible: root.showAdvanced && root.selectedHasSecondaryBar
+                visible: root.showAdvanced && root.selectedCanShowBar
                 onChosen: value => root.displayService.setSecondaryBar(root.selectedMonitor.name, value)
             }
         }

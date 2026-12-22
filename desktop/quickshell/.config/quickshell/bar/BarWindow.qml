@@ -20,8 +20,7 @@ PanelWindow {
     required property var sshSessionsService
     readonly property var externalDrives: externalDrivesService && externalDrivesService.drives ? externalDrivesService.drives : []
     property bool showBar: true
-    property bool compact: false
-    property var secondaryItems: ({})
+    required property var barItems
     readonly property bool notificationsEnabled: showsItem("notifications")
 
     property var pinnedWorkspaceIds: [1, 2, 3, 4, 5]
@@ -50,7 +49,7 @@ PanelWindow {
     signal notificationCenterHoveredChanged(bool hovered)
 
     function showsItem(key) {
-        return !compact || secondaryItems[key] === true;
+        return barItems[key] === true;
     }
 
     function containsBarPoint(item, pointX, pointY) {

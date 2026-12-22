@@ -80,11 +80,20 @@ Item {
     function setSecondaryBar(output, preference) {
         run("secondary-bar", output, preference);
     }
-    function secondaryBarFor(output) {
+    function secondaryBarFor(output, isPrimary = output === primary) {
+        if (isPrimary)
+            return secondaryBars[output] === "hidden" ? "hidden" : "shown";
         return (secondaryBars[output] || secondaryBarDefault) === "hidden" ? "hidden" : "shown";
     }
-    function secondaryBarItemsFor(output) {
+    function secondaryBarItemsFor(output, isPrimary = output === primary) {
         const items = secondaryBarItems[output] || {};
+        if (isPrimary) {
+            return Object.assign({
+                workspaces: true, clock: true, performance: true, language: true,
+                tray: true, notifications: true, quickSettings: true, clipboard: true,
+                drives: true, ssh: true, tts: true
+            }, items);
+        }
         const legacyMode = secondaryBars[output] || secondaryBarDefault;
         const clock = secondaryBarClockDefault ?? (legacyMode === "workspaces-clock" || items.notifications === true);
         return Object.assign({ workspaces: true, clock: clock }, items);
