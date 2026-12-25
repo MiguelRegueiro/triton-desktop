@@ -139,8 +139,9 @@ Item {
         })
     }
 
-    function dismiss(item) {
-        holdOpenTimer.restart()
+    function dismiss(item, keepDrawerOpen = true) {
+        if (keepDrawerOpen)
+            holdOpenTimer.restart()
         item.notif.dismiss()
         clearTime(item.notif.id)
         removeById(item.notif.id)
@@ -243,7 +244,16 @@ Item {
             return;
         const item = notifications.find(entry => entry.notif.id === notif.id);
         if (item)
-            dismiss(item);
+            dismiss(item, false);
+    }
+
+    // screenshot.sh's notify-send listener exits after 60 seconds. Only
+    // open local PNG paths matching the capture script's naming scheme.
+    function screenshotPath(notif) {
+        if (notif.appName !== "Screenshot" || notif.summary !== "Screenshot saved")
+            return "";
+        const path = String(notif.body || "");
+        return /^\/.*\/Screenshots\/Screenshot_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.png$/.test(path) ? path : "";
     }
 
     function invokeDefault(notif) {
@@ -258,6 +268,15 @@ Item {
             if (action.identifier === "default") {
                 lastInvokedNotificationId = notificationId;
                 duplicateClickGuard.restart();
+                holdOpenTimer.stop();
+                const path = screenshotPath(notif);
+                if (path) {
+                    // Invoking the sender as well would open recent captures twice.
+                    Quickshell.execDetached(["xdg-open", path]);
+                    root.defaultActionInvoked();
+                    dismissClickedNotification(notif);
+                    return true;
+                }
                 clickedDesktopEntry = notif.desktopEntry || "";
                 clickedAppName = notif.appName || "";
                 pendingClickedNotification = notif;
