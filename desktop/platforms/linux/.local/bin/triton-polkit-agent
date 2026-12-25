@@ -1,0 +1,253 @@
+#!/usr/bin/python3 -I
+"""Session-local Triton authentication dialog. Polkit owns the PAM conversation."""
+import os
+import pwd
+import resource
+import sys
+import unicodedata
+
+import gi
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Gdk", "4.0")
+gi.require_version("Polkit", "1.0")
+gi.require_version("PolkitAgent", "1.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Polkit, PolkitAgent
+
+
+STYLE = b"""
+window.triton { background: #101115; color: #f6f5f4; font: 15px "Adwaita Sans"; }
+.triton .body { padding: 26px; }
+.triton .title { font-size: 21px; font-weight: 700; }
+.triton .muted { color: #b6bbc6; font-size: 14px; }
+.triton .panel { background: #08090c; border: 1px solid #303239; border-radius: 12px; padding: 14px; }
+.triton .code { font: 14px monospace; color: #e2e8f4; }
+.triton .error { color: #ff8875; }
+.triton entry, .triton passwordentry { background: #1c1e24; color: white; border: 1px solid #393d46;
+    border-radius: 10px; padding: 0 12px; min-height: 44px; outline: none; }
+.triton entry:focus-within, .triton passwordentry:focus-within { border-color: #78aeed; }
+.triton button { background: #26282e; color: #f6f5f4; border: none; border-radius: 10px;
+    box-shadow: none; text-shadow: none; font-weight: 600; padding: 0 20px; min-height: 40px; }
+.triton button:hover { background: #343840; }
+.triton button.primary { background: #3f6fd5; color: white; }
+.triton button.primary:hover { background: #507fe5; }
+.triton button:disabled { opacity: 0.55; }
+"""
+
+
+def visible_command(command):
+    # Expose invisible direction overrides and control characters literally.
+    return "".join(f"\\u{ord(c):04x}" if unicodedata.category(c) in ("Cf", "Cc")
+                   else c for c in command)
+
+
+def label(text, style=""):
+    widget = Gtk.Label(label=text, xalign=0, wrap=True, wrap_mode=2, max_width_chars=58)
+    if style:
+        widget.add_css_class(style)
+    return widget
+
+
+def column(spacing):
+    return Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=spacing)
+
+
+def username(identity):
+    if isinstance(identity, Polkit.UnixUser):
+        try:
+            return pwd.getpwuid(identity.get_uid()).pw_name
+        except KeyError:
+            pass
+    return identity.to_string()
+
+
+class Dialog(Gtk.Window):
+    def __init__(self, action, message, command, identities, cookie, finish):
+        super().__init__(title="Triton Authentication", default_width=548, resizable=False)
+        self.add_css_class("triton")
+        self.set_decorated(False)
+        self.finish = finish
+        self.cookie = cookie
+        self.identities = identities
+        self.session = None
+        self.attempts = 0
+        body = column(18)
+        body.add_css_class("body")
+        self.set_child(body)
+        names = [username(i) for i in identities]
+        heading = "Authenticate as " + names[0] if len(names) == 1 else "Authenticate"
+        body.append(label(heading, "title"))
+        self.account = Gtk.DropDown.new_from_strings(names)
+        if len(names) > 1:
+            body.append(self.account)
+            self.account.connect("notify::selected", self.start)
+
+        # Keep the entire request scrollable, including unusually long messages.
+        review = column(10)
+        review.add_css_class("panel")
+        if message and (not command or message.strip() != "Allow this action?"):
+            review.append(label(message))
+        code = label(visible_command(command or action), "code")
+        code.set_selectable(True)
+        code.set_focusable(False)
+        review.append(code)
+        self.scroll = Gtk.ScrolledWindow(propagate_natural_height=True, max_content_height=245,
+                                         hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.scroll.set_child(review)
+        body.append(self.scroll)
+        form = column(8)
+        body.append(form)
+        self.prompt = label("", "muted")
+        form.append(self.prompt)
+        self.field = Gtk.PasswordEntry(show_peek_icon=True)
+        form.append(self.field)
+        self.status = label("")
+        self.status.hide()
+        form.append(self.status)
+        actions = Gtk.Box(spacing=10, halign=Gtk.Align.END)
+        body.append(actions)
+        cancel = Gtk.Button(label="Cancel")
+        cancel.connect("clicked", lambda *_: self.cancel())
+        actions.append(cancel)
+        self.accept = Gtk.Button(label="Authenticate")
+        self.accept.add_css_class("primary")
+        self.accept.connect("clicked", self.submit)
+        actions.append(self.accept)
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self.key)
+        self.add_controller(keys)
+        self.connect("close-request", lambda *_: self.cancel())
+
+    def key(self, controller, key, *args):
+        if key == Gdk.KEY_Escape:
+            return self.cancel()
+        if key in (Gdk.KEY_Page_Up, Gdk.KEY_Page_Down):
+            adj = self.scroll.get_vadjustment()
+            adj.set_value(adj.get_value() + adj.get_page_increment() * (1 if key == Gdk.KEY_Page_Down else -1))
+            return True
+        return False
+
+    def stop_session(self):
+        session, self.session = self.session, None
+        self.field.set_text("")
+        if session:
+            session.cancel()
+
+    def cancel(self):
+        self.stop_session()
+        self.finish(False)
+        return True
+
+    def start(self, *args):
+        self.stop_session()
+        self.status.hide()
+        self.field.set_sensitive(False)
+        self.accept.set_sensitive(False)
+        identity = self.identities[self.account.get_selected()]
+        self.session = PolkitAgent.Session.new(identity, self.cookie)
+        self.session.connect("request", self.request)
+        self.session.connect("show-error", self.notice, True)
+        self.session.connect("show-info", self.notice, False)
+        self.session.connect("completed", self.completed)
+        self.session.initiate()
+
+    def request(self, session, prompt, echo):
+        if session != self.session:
+            return
+        self.prompt.set_label(prompt.strip())
+        form = self.field.get_parent()
+        form.remove(self.field)
+        self.field = Gtk.Entry() if echo else Gtk.PasswordEntry(show_peek_icon=True)
+        form.insert_child_after(self.field, self.prompt)
+        self.field.connect("activate", self.submit)
+        self.accept.set_sensitive(True)
+        self.field.grab_focus()
+
+    def notice(self, session, text, error):
+        if session == self.session:
+            self.status.set_label(text)
+            self.status.set_css_classes(["error" if error else "muted"])
+            self.status.show()
+
+    def submit(self, *_):
+        if self.session and self.accept.get_sensitive():
+            self.accept.set_sensitive(False)
+            self.field.set_sensitive(False)
+            self.status.hide()
+            self.session.response(self.field.get_text())
+            self.field.set_text("")
+
+    def completed(self, session, success):
+        if session != self.session:
+            return
+        self.session = None
+        self.attempts += 1
+        if success or self.attempts >= 3:
+            self.finish(True)
+        else:
+            self.start()
+            self.notice(self.session, "Authentication failed. Try again.", True)
+
+
+class Agent(PolkitAgent.Listener):
+    dialog = None
+
+    def do_initiate_authentication(self, action, message, icon, details, cookie,
+                                   identities, cancellable, callback, data):
+        task = Gio.Task.new(self, cancellable, callback, data)
+        task.set_check_cancellable(False)
+
+        def reject():
+            task.return_error(GLib.Error.new_literal(Polkit.Error.quark(), "Cancelled", Polkit.Error.CANCELLED))
+
+        if self.dialog or not identities or (cancellable and cancellable.is_cancelled()):
+            reject()
+            return
+
+        def finish(completed):
+            if self.dialog is not dialog:
+                return
+            self.dialog = None
+            if cancellable:
+                cancellable.disconnect(handler)
+            dialog.destroy()
+            # Completion only acknowledges the conversation. Polkit verifies success.
+            if completed:
+                task.return_boolean(True)
+            else:
+                reject()
+
+        def cancelled():
+            if self.dialog is dialog:
+                dialog.cancel()
+            return GLib.SOURCE_REMOVE
+
+        command = details.lookup("command_line") if details else None
+        self.dialog = dialog = Dialog(action, message, command, identities, cookie, finish)
+        if cancellable:
+            handler = cancellable.connect(lambda *_: GLib.idle_add(cancelled))
+        dialog.present()
+        dialog.start()
+
+    def do_initiate_authentication_finish(self, result):
+        return result.propagate_boolean()
+
+
+def setup():
+    Gtk.init()
+    GLib.set_prgname("triton-polkit-agent")
+    css = Gtk.CssProvider()
+    css.load_from_data(STYLE)
+    Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+
+if __name__ == "__main__":
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    setup()
+    agent = Agent()
+    try:
+        subject = Polkit.UnixSession.new_for_process_sync(os.getpid(), None)
+        agent.register(PolkitAgent.RegisterFlags(0), subject, "/org/triton/AuthenticationAgent", None)
+    except GLib.Error as error:
+        sys.exit(f"Could not register Triton authentication agent: {error.message}")
+    GLib.MainLoop().run()

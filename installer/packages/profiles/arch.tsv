@@ -9,6 +9,8 @@ core	xdg-desktop-portal
 core	xdg-desktop-portal-hyprland
 core	xdg-desktop-portal-gtk
 core	hyprpolkitagent
+core	python-gobject
+core	gtk4
 core	bash
 core	jq
 core	python

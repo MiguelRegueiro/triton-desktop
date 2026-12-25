@@ -49,7 +49,11 @@ The [Elio file chooser](https://github.com/elio-fm/elio) requires `xdg-desktop-p
 
 On Linux, Quick Settings uses NetworkManager via `nmcli` and prompts for secured Wi-Fi credentials in the panel. Bluetooth uses `bluetoothctl` to connect and disconnect paired devices. Install `bluez` and `bluez-utils` on Arch. Blueman supplies the tray applet and the external pairing UI.
 
-`hyprpolkitagent` provides authentication prompts for privileged applications such as Btrfs Assistant. Some older X11 applications under XWayland, such as GParted, may also need the `xhost` helper (`xorg-xhost` on Arch).
+On Linux, Triton starts `triton-polkit-agent` with the Hyprland session. It uses GTK 4 and PyGObject with the Polkit and PolkitAgent introspection bindings. If startup fails, the session starts `hyprpolkitagent.service` instead. Existing installations need to restow the Linux package and start a new session.
+
+The dialog shows the command line supplied by Polkit when available. Other requests show the action ID. Scroll or press Page Up and Page Down to review long requests. Enter submits the response and Escape cancels.
+
+Some older X11 applications under XWayland, such as GParted, may also need the `xhost` helper (`xorg-xhost` on Arch).
 
 ## Clipboard history
 

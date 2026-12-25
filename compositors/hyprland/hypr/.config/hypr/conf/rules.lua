@@ -123,6 +123,13 @@ hl.window_rule({
 })
 
 hl.window_rule({
+    name = "triton-authentication",
+    match = { class = "^triton-polkit-agent$" },
+    float = true,
+    center = true,
+})
+
+hl.window_rule({
     name = "quickshell-settings",
     match = { title = "^(Quickshell|Triton) Settings$" },
     float = true,

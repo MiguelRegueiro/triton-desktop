@@ -9,6 +9,9 @@ core	xdg-desktop-portal
 core	xdg-desktop-portal-hyprland
 core	xdg-desktop-portal-gtk
 core	hyprpolkitagent
+core	python3-gi
+core	gir1.2-gtk-4.0
+core	gir1.2-polkit-1.0
 core	bash
 core	jq
 core	python3

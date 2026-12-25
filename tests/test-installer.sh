@@ -200,7 +200,7 @@ printf 'none\n' | HOME=$setup_home \
     CALL_LOG=$tmp_dir/setup-package-calls \
     TRITON_OS_RELEASE_FILE=$tmp_dir/setup-os-release \
     "$repo_dir/install.sh" setup >/dev/null 2>&1
-if ! grep -Fx -- '-S --needed git stow hyprland quickshell hypridle hyprpaper xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk hyprpolkitagent bash jq python procps-ng imagemagick playerctl brightnessctl kitty cargo wayland pkgconf' "$tmp_dir/setup-package-calls" >/dev/null; then
+if ! grep -Fx -- '-S --needed git stow hyprland quickshell hypridle hyprpaper xdg-desktop-portal xdg-desktop-portal-hyprland xdg-desktop-portal-gtk hyprpolkitagent python-gobject gtk4 bash jq python procps-ng imagemagick playerctl brightnessctl kitty cargo wayland pkgconf' "$tmp_dir/setup-package-calls" >/dev/null; then
     echo "Setup did not request the selected base and core package set." >&2
     cat "$tmp_dir/setup-package-calls" >&2
     exit 1
