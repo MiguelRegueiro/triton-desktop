@@ -44,9 +44,7 @@ FocusScope {
     readonly property color controlBorder: Qt.rgba(0.56, 0.58, 0.62, 0.22)
     readonly property color controlBorderHover: Qt.rgba(0.62, 0.64, 0.68, 0.35)
     readonly property color cardBg: Qt.rgba(1, 1, 1, 0.045)
-    readonly property color cardBgHover: Qt.rgba(1, 1, 1, 0.075)
     readonly property color cardBgSelected: Qt.rgba(1, 1, 1, 0.11)
-    readonly property color cardBorder: Qt.rgba(1, 1, 1, 0.10)
     readonly property color textPrimary: "#f1f0ed"
     readonly property color textSecondary: "#c4c3c0"
     readonly property color textMuted: "#a3a29f"
@@ -717,7 +715,6 @@ FocusScope {
                                             readonly property int filteredIndex: typeof mappedIndex === "number" ? mappedIndex : -1
                                             readonly property bool matched: filteredIndex >= 0
                                             readonly property bool selected: filteredIndex === root.selectedIndex
-                                            readonly property bool hovered: appTileHover.hovered
                                             // Keep delegates and their 256px icon images alive across searches.
                                             // Toggling visible/size to 0 makes Qt drop/reload async images, which is
                                             // exactly the slow blank-icon flash this drawer must avoid.
@@ -734,9 +731,9 @@ FocusScope {
                                                 width: Math.min(126, parent.width - 10)
                                                 height: 118
                                                 radius: 15
-                                                color: selected ? root.cardBgSelected : hovered ? root.cardBgHover : "transparent"
-                                                border.width: selected || hovered ? 1 : 0
-                                                border.color: selected || hovered ? root.controlBorderHover : root.cardBorder
+                                                color: selected ? root.cardBgSelected : "transparent"
+                                                border.width: selected ? 1 : 0
+                                                border.color: root.controlBorderHover
                                                 scale: selected ? 1.012 : 1
 
                                                 anchors.centerIn: parent
@@ -816,13 +813,8 @@ FocusScope {
                                                 }
 
                                                 HoverHandler {
-                                                    id: appTileHover
-
                                                     blocking: false
                                                     cursorShape: Qt.PointingHandCursor
-                                                    // Hover is only a visual affordance. Keeping the
-                                                    // selection keyboard-driven prevents Enter from
-                                                    // launching a tile the pointer happened to cross.
                                                 }
 
                                                 Behavior on scale {
