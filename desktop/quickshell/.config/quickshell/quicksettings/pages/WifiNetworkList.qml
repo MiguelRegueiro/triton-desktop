@@ -53,11 +53,8 @@ Flickable {
         spacing: root.rowSpacing
 
         Repeater {
-            // Identity comparison retains each native WifiNetwork delegate
-            // when order changes, instead of rebuilding the visible list.
             model: ScriptModel {
                 values: root.controller.wifiOn ? root.orderedNetworks : []
-                comparisonMode: ObjectComparison.Identity
             }
 
             delegate: Rectangle {

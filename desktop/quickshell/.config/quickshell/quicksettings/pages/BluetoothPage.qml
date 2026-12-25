@@ -13,6 +13,7 @@ Item {
 
     property bool btOn: false
     property string connectedDevice: ""
+    required property bool panelOpen
     property bool menuOpen: false
     property var _devices: []
     property string _actingMac: "" // MAC currently being acted on
@@ -488,7 +489,7 @@ Item {
 
     Timer {
         interval: 8000
-        running: true
+        running: root.panelOpen
         repeat: true
         triggeredOnStart: true
         onTriggered: pollProc.running = true

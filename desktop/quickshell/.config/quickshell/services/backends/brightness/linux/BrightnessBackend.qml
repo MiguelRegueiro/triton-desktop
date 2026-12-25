@@ -110,7 +110,7 @@ Item {
     Process {
         id: brightnessPoll
 
-        command: ["bash", "-c", "b=$(cat /sys/class/backlight/*/brightness 2>/dev/null | head -1); m=$(cat /sys/class/backlight/*/max_brightness 2>/dev/null | head -1); echo \"${b:-0} ${m:-0}\""]
+        command: ["bash", "-c", "for d in /sys/class/backlight/*; do read -r b < \"$d/brightness\" && read -r m < \"$d/max_brightness\" && break; done 2>/dev/null; echo \"${b:-0} ${m:-0}\""]
 
         stdout: StdioCollector {
             id: brightnessOut

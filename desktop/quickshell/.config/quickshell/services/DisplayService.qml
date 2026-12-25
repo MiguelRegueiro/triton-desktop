@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 
 Item {
@@ -8,6 +9,12 @@ Item {
 
     readonly property string commandPath: compositorService.displayCommandPath
     readonly property bool available: commandPath.length > 0
+
+    required property bool panelOpen
+    onPanelOpenChanged: {
+        if (panelOpen && available)
+            refresh();
+    }
 
     property bool busy: false
     property bool configured: false
@@ -52,7 +59,7 @@ Item {
     }
 
     function refresh() {
-        if (!statusProc.running)
+        if (available && !statusProc.running)
             statusProc.running = true;
     }
     function rotate(output, transform) {
@@ -119,8 +126,17 @@ Item {
         run("dpms", "toggle");
     }
 
+    Connections {
+        target: Quickshell
+        function onScreensChanged() {
+            refreshDelay.restart();
+        }
+    }
+
+    // Some disabled outputs are absent from Qt's screen list. Reconcile
+    // them periodically and keep the original cadence in display settings.
     Timer {
-        interval: 5000
+        interval: root.panelOpen ? 5000 : 30000
         repeat: true
         running: root.available
         triggeredOnStart: true

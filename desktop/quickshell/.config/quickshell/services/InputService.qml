@@ -318,15 +318,34 @@ Item {
     }
 
     Timer {
-        // Switching through either the bar or Super+Space returns a fresh
-        // state immediately. This is only a recovery path for Fcitx restarts
-        // and outside changes, so it does not need four full shell queries per
-        // second.
-        interval: root.statusPollInterval
-        running: true
+        // A full description probes the daemon, group and profile. Reconcile
+        // those periodically and immediately after a switch or IPC request.
+        interval: 15000
+        running: root.backendScript.length > 0
         repeat: true
         triggeredOnStart: true
         onTriggered: root.refresh()
+    }
+
+    Timer {
+        interval: root.statusPollInterval
+        running: root.platformService.isLinux && root.isAvailable
+        repeat: true
+        onTriggered: {
+            if (!root.busy && !currentProbe.running)
+                currentProbe.running = true;
+        }
+    }
+
+    Process {
+        id: currentProbe
+        command: [Quickshell.env("FCITX5_REMOTE_BIN") || "fcitx5-remote", "-n"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (!root.busy && text.trim() !== root.currentIM)
+                    root.refresh();
+            }
+        }
     }
 
     Process {

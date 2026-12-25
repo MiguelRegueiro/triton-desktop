@@ -796,6 +796,7 @@ ShellRoot {
 
     Services.AudioService {
         id: audioServiceState
+        panelOpen: root.settingsVisible || root.quickSettingsVisible
         Component.onCompleted: root.markStartupTrace("service:audio")
     }
 
@@ -807,6 +808,7 @@ ShellRoot {
 
     Services.DisplayService {
         id: displayServiceState
+        panelOpen: root.settingsVisible || root.quickSettingsVisible
 
         compositorService: compositorServiceState
         Component.onCompleted: root.markStartupTrace("service:displays")
@@ -814,6 +816,7 @@ ShellRoot {
 
     Services.PowerService {
         id: powerServiceState
+        panelOpen: root.settingsVisible
 
         compositorService: compositorServiceState
         platformService: platformServiceState

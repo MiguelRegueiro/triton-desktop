@@ -164,7 +164,6 @@ var audioPollFastInterval = 500;
 var audioPollSlowInterval = 1500;
 var audioRefreshDelay = 150;
 var audioOptimisticReset = 700;
-var mediaActionRefreshDelay = 180;
 var notificationHoldDelay = 500;
 var brightnessRefreshDelay = 160;
 var appVolumePollInterval = 1200;

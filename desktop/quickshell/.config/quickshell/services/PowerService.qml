@@ -7,6 +7,7 @@ Item {
     required property var compositorService
     required property var platformService
 
+    required property bool panelOpen
     property int screenOff: 0
     property int lock: 20
     property int suspend: 0
@@ -46,7 +47,7 @@ Item {
 
     Timer {
         interval: 5000
-        running: true
+        running: root.panelOpen && root.available
         repeat: true
         triggeredOnStart: true
         onTriggered: root.refresh()

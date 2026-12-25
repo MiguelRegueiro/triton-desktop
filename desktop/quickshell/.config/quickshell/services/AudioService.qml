@@ -7,6 +7,7 @@ import "../theme/Theme.js" as Theme
 Item {
     id: root
 
+    property bool panelOpen: false
     property var defaultSink: Pipewire.defaultAudioSink
     property var sinkAudio: (defaultSink && defaultSink.ready) ? defaultSink.audio : null
     property var sinkMetadata: ({
@@ -762,19 +763,20 @@ Item {
     Component.onCompleted: root.updateSinks()
 
     PwObjectTracker {
-        objects: root.microphoneSource ? [root.microphoneSource] : []
+        objects: [root.defaultSink, root.microphoneSource].filter(node => !!node)
     }
 
     Timer {
         interval: Theme.audioPollFastInterval
-        running: true
+        running: !root.hasDirectSinkControl
         repeat: true
         triggeredOnStart: true
         onTriggered: root.refresh()
     }
 
     Timer {
-        interval: Theme.audioPollSlowInterval
+        // Reconcile port metadata even when the node list stays unchanged.
+        interval: root.panelOpen ? Theme.audioPollSlowInterval : 30000
         running: true
         repeat: true
         triggeredOnStart: true
@@ -824,6 +826,7 @@ Item {
         function onDefaultAudioSinkChanged() {
             root.clearOptimisticState();
             root.updateSinks();
+            refreshSinksSoon.restart();
             refreshSoon.restart();
         }
 
@@ -833,6 +836,7 @@ Item {
     Connections {
         function onValuesChanged() {
             root.updateSinks();
+            refreshSinksSoon.restart();
         }
 
         target: Pipewire.nodes

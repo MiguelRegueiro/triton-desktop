@@ -1,25 +1,27 @@
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Effects
-import Quickshell.Io
+import Quickshell.Services.Mpris
 import "../../theme/Theme.js" as Theme
 import "../QuickSettingsStyle.js" as QS
 
 Rectangle {
     id: row
 
-    property bool playerctlAvailable: false
-    property string playerId: ""
-    property string playerName: ""
-    property string title: ""
-    property string artist: ""
-    property bool playing: false
-    readonly property bool hasPlayer: playerId.length > 0
+    readonly property var player: {
+        const players = Mpris.players.values;
+        return players.find(p => p.isPlaying) ?? players[0] ?? null;
+    }
+    readonly property string playerName: player?.identity ?? ""
+    readonly property string title: player?.trackTitle ?? ""
+    readonly property string artist: player?.trackArtist ?? ""
+    readonly property bool playing: player?.isPlaying ?? false
+    readonly property bool hasPlayer: player !== null
     visible: hasPlayer
     readonly property string titleText: hasPlayer ? (title.length > 0 ? title : "Unknown title") : "No media playing"
     readonly property string subtitleText: {
         if (!hasPlayer)
-            return playerctlAvailable ? "Start something and it will show up here" : "playerctl is not available";
+            return "Start something and it will show up here";
 
         if (artist.length > 0 && playerName.length > 0)
             return artist + " • " + playerName;
@@ -47,66 +49,6 @@ Rectangle {
         shadowVerticalOffset: 1
         shadowHorizontalOffset: 0
         blurMax: 16
-    }
-
-    Timer {
-        interval: Theme.audioPollSlowInterval
-        running: true
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: {
-            if (!pollProc.running)
-                pollProc.running = true;
-        }
-    }
-
-    Timer {
-        id: actionRefresh
-
-        interval: Theme.mediaActionRefreshDelay
-        repeat: false
-        onTriggered: {
-            if (!pollProc.running)
-                pollProc.running = true;
-        }
-    }
-
-    Process {
-        id: pollProc
-
-        command: ["bash", "-lc", "if ! command -v playerctl >/dev/null 2>&1; then printf 'no\\037\\n'; exit 0; fi; player=''; for p in $(playerctl -l 2>/dev/null); do status=$(playerctl -p \"$p\" status 2>/dev/null || true); if [ \"$status\" = 'Playing' ]; then player=$p; break; fi; done; if [ -z \"$player\" ]; then player=$(playerctl -l 2>/dev/null | head -n1); fi; if [ -n \"$player\" ]; then status=$(playerctl -p \"$player\" status 2>/dev/null || true); title=$(playerctl -p \"$player\" metadata --format '{{ title }}' 2>/dev/null || true); artist=$(playerctl -p \"$player\" metadata --format '{{ artist }}' 2>/dev/null || true); app=$(playerctl -p \"$player\" metadata --format '{{ playerName }}' 2>/dev/null || true); else status=''; title=''; artist=''; app=''; fi; printf 'yes\\037%s\\037%s\\037%s\\037%s\\037%s\\n' \"$player\" \"$status\" \"$title\" \"$artist\" \"$app\""]
-
-        stdout: StdioCollector {
-            id: pollOut
-
-            onStreamFinished: {
-                var parts = pollOut.text.replace(/\n$/, "").split("\u001f");
-                row.playerctlAvailable = parts.length > 0 && parts[0] === "yes";
-                row.playerId = parts.length > 1 ? parts[1] : "";
-                row.playing = parts.length > 2 && parts[2] === "Playing";
-                row.title = parts.length > 3 ? parts[3] : "";
-                row.artist = parts.length > 4 ? parts[4] : "";
-                row.playerName = parts.length > 5 ? parts[5] : "";
-            }
-        }
-    }
-
-    Process {
-        id: prevProc
-
-        command: ["echo"]
-    }
-
-    Process {
-        id: toggleProc
-
-        command: ["echo"]
-    }
-
-    Process {
-        id: nextProc
-
-        command: ["echo"]
     }
 
     RowLayout {
@@ -181,32 +123,20 @@ Rectangle {
                     ControlButton {
                         iconText: "󰒮"
                         enabled: row.hasPlayer
-                        onClicked: {
-                            prevProc.command = ["playerctl", "-p", row.playerId, "previous"];
-                            prevProc.running = true;
-                            actionRefresh.restart();
-                        }
+                        onClicked: row.player?.previous()
                     }
 
                     ControlButton {
                         iconText: row.playing ? "󰏤" : "󰐊"
                         glyphOffsetX: row.playing ? 0 : 1
                         enabled: row.hasPlayer
-                        onClicked: {
-                            toggleProc.command = ["playerctl", "-p", row.playerId, "play-pause"];
-                            toggleProc.running = true;
-                            actionRefresh.restart();
-                        }
+                        onClicked: row.player?.togglePlaying()
                     }
 
                     ControlButton {
                         iconText: "󰒭"
                         enabled: row.hasPlayer
-                        onClicked: {
-                            nextProc.command = ["playerctl", "-p", row.playerId, "next"];
-                            nextProc.running = true;
-                            actionRefresh.restart();
-                        }
+                        onClicked: row.player?.next()
                     }
                 }
             }

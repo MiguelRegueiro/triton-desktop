@@ -478,6 +478,7 @@ FocusScope {
                         Pages.BluetoothPage {
                             platformService: root.platformService
                             id: bluetoothPageView
+                            panelOpen: root.open
 
                             width: parent.width
                             x: root.bluetoothPageOpen ? 0 : parent.width + 20
