@@ -281,6 +281,7 @@ PanelWindow {
             }
 
             SystemTrayItems {
+                targetScreen: bar.targetScreen
                 visible: bar.showsItem("tray")
                 Layout.alignment: Qt.AlignVCenter
                 barHeight: Theme.barHeight
