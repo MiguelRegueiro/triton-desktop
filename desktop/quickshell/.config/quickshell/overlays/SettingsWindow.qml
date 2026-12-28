@@ -23,6 +23,7 @@ FloatingWindow {
     readonly property var settingsPages: [
         { id: "displays", label: "Displays", icon: "󰍹" },
         { id: "sound", label: "Sound", icon: "" },
+        { id: "vpn", label: "VPN", icon: "󰕥" },
         { id: "appearance", label: "Appearance", icon: "󰏘" },
         { id: "keyboard", label: "Keyboard", icon: "󰌌" },
         { id: "power", label: "Power", icon: "󰂄" },
@@ -188,6 +189,7 @@ FloatingWindow {
                     spacing: 10
 
                     Text {
+                        visible: root.page !== "vpn"
                         text: root.settingsPages.find(item => item.id === root.page)?.label || "Displays"
                         font.family: Theme.fontUi
                         font.pixelSize: 25
@@ -216,6 +218,12 @@ FloatingWindow {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         audioService: root.audioService
+                    }
+                    Overlays.VpnPage {
+                        visible: root.page === "vpn"
+                        pageOpen: root.open && root.page === "vpn"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
                     }
                     Overlays.AboutPage {
                         visible: root.page === "about"
