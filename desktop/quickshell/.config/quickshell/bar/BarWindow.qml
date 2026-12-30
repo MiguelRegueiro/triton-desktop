@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import "../theme/Theme.js" as Theme
+import "../components" as Components
 
 PanelWindow {
     id: bar
@@ -13,6 +14,7 @@ PanelWindow {
     required property var audioService
     required property var batteryService
     required property var brightnessService
+    required property var mirrorService
     required property var networkService
     required property var systemDetailsService
     required property var inputService
@@ -62,6 +64,10 @@ PanelWindow {
     function routeMenuPress(pointX, pointY) {
         if (!showBar)
             return false;
+        if (containsBarPoint(mirrorStop, pointX, pointY)) {
+            mirrorService.stop();
+            return true;
+        }
         if (notificationsEnabled && containsBarPoint(dateTimeTrigger, pointX, pointY)) {
             notificationCenterClicked();
             return true;
@@ -98,7 +104,9 @@ PanelWindow {
         if (!showBar)
             return false;
         let target = null;
-        if (notificationsEnabled && containsBarPoint(dateTimeTrigger, pointX, pointY))
+        if (containsBarPoint(mirrorStop, pointX, pointY))
+            target = mirrorStop;
+        else if (notificationsEnabled && containsBarPoint(dateTimeTrigger, pointX, pointY))
             target = dateTimeTrigger;
         else if (containsBarPoint(quickSettingsTrigger, pointX, pointY))
             target = quickSettingsTrigger;
@@ -278,6 +286,17 @@ PanelWindow {
                 iconText: "󰅌"
                 menuOpen: bar.clipboardOpen
                 onClicked: bar.clipboardClicked()
+            }
+
+            Components.MirrorStopButton {
+                id: mirrorStop
+
+                service: bar.mirrorService
+                compact: true
+                routedHover: bar.routedHoverItem === mirrorStop
+                Layout.alignment: Qt.AlignVCenter
+                Layout.leftMargin: 4
+                Layout.rightMargin: 4
             }
 
             SystemTrayItems {

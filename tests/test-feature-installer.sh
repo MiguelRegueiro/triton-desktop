@@ -36,3 +36,26 @@ if [ "$(wc -l <"$tmp_dir/cargo.log")" -ne 1 ]; then
 fi
 
 echo "Pinned MimeClip installer checks passed."
+
+cat >"$tmp_dir/bin/cargo" <<'EOF_CARGO'
+#!/bin/sh
+set -eu
+[ "$1" = build ] && [ "$2" = --manifest-path ] && [ -f "$3" ] &&
+    [ "$4" = --locked ] && [ "$5" = --release ] && [ "$6" = --target-dir ] || exit 1
+mkdir -p "$7/release"
+printf '#!/bin/sh\nexit 0\n' >"$7/release/triton-mirror"
+EOF_CARGO
+install_mirror() {
+    HOME=$tmp_dir/home XDG_STATE_HOME=$tmp_dir/state XDG_CACHE_HOME=$tmp_dir/cache \
+        PATH="$tmp_dir/bin:/usr/bin:/bin" "$repo_dir/installer/features/install-mirror.sh"
+}
+install_mirror
+installed=$tmp_dir/home/.local/libexec/triton-desktop/triton-mirror
+test -x "$installed"
+install_mirror
+echo "# local edit" >>"$installed"
+if install_mirror 2>/dev/null; then
+    echo "Mirroring installer overwrote a local edit." >&2
+    exit 1
+fi
+echo "Mirroring installer checks passed."

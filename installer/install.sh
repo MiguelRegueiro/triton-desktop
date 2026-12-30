@@ -308,6 +308,16 @@ done
 if [ "$setup_mode" = yes ]; then
     "$repo_dir/installer/packages/install.sh" --profile hyprland --groups "$selected_groups"
     "$repo_dir/installer/features/install-mimeclip.sh"
+    if [ "$platform_package" = linux ] && group_selected capture; then
+        "$repo_dir/installer/features/install-mirror.sh"
+    fi
+elif [ "$action" = update ] && [ "$platform_package" = linux ] && group_selected capture &&
+    [ -x "$HOME/.local/libexec/triton-desktop/triton-mirror" ]; then
+    if command -v cargo >/dev/null 2>&1 && pkg-config --exists gstreamer-app-1.0 gstreamer-video-1.0; then
+        "$repo_dir/installer/features/install-mirror.sh"
+    else
+        echo "Keeping the installed mirroring helper. Rebuild with Cargo and GStreamer development packages." >&2
+    fi
 fi
 
 hardware_tmp=

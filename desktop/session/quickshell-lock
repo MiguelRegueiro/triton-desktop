@@ -65,6 +65,9 @@ if [[ "$lock_already_held" != true ]]; then
 fi
 is_secure && exit 0
 
+# Stop any in-flight TV share before presenting the lock screen.
+timeout 1 qs ipc -p "$HOME/.config/quickshell/shell.qml" call mirror stop >/dev/null 2>&1 || true
+
 # Passwords must never be written into core dumps or handed to an external IME.
 ulimit -c 0
 # Retry transient graphics failures without clearing the compositor lock.

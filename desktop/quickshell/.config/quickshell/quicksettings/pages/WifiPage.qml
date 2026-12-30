@@ -74,48 +74,8 @@ FocusScope {
                     rightMargin: 8
                 }
 
-                Rectangle {
-                    readonly property bool hovered: backHover.hovered
-
-                    width: 44
-                    height: 44
-                    radius: 22
-                    color: hovered ? QS.chipBgHover : "transparent"
-                    border.width: hovered ? 1 : 0
-                    border.color: QS.chipBorderHover
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "󰁍"
-                        font.family: Theme.fontIcons
-                        font.pixelSize: 18
-                        color: Theme.textPrimary
-                    }
-
-                    HoverHandler {
-                        id: backHover
-
-                        blocking: false
-                        cursorShape: Qt.ArrowCursor
-                    }
-
-                    TapHandler {
-                        acceptedButtons: Qt.LeftButton
-                        gesturePolicy: TapHandler.ReleaseWithinBounds
-                        onTapped: root.backClicked()
-                    }
-
-                    Behavior on color {
-                        ColorAnimation {
-                            duration: 110
-                        }
-                    }
-
-                    Behavior on border.color {
-                        ColorAnimation {
-                            duration: 110
-                        }
-                    }
+                Widgets.PageHeaderButton {
+                    onClicked: root.backClicked()
                 }
 
                 Item {

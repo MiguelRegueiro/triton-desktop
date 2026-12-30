@@ -14,6 +14,79 @@ Item {
     })
     property var sinks: []
     property var sources: []
+    property string mirrorSinkName: ""
+    readonly property var mirrorSink: mirrorSinkName ? sinks.find(node => node?.name === mirrorSinkName) ?? null : null
+    readonly property bool mirrorReady: !!mirrorSink?.ready && !!mirrorSink.audio
+    property string routedMirror: ""
+    property string previousOutput: ""
+
+    // The node and helper message can arrive in either order. Switch once,
+    // leaving subsequent choices in Quick Settings or other mixers alone.
+    // WirePlumber initializes the new output's levels just after it appears.
+    // Restore the TV level after that update, once preferences are loaded.
+    Timer {
+        interval: 80
+        running: root.preferencesReady && root.mirrorReady && root.routedMirror !== root.mirrorSinkName
+        onTriggered: root.routeMirrorAudio()
+    }
+
+    function routeMirrorAudio() {
+        if (!mirrorReady || routedMirror === mirrorSinkName)
+            return;
+        previousOutput = defaultSink?.name || "";
+        const saved = devicePreference({ node: mirrorSink }).volume;
+        if (validMirrorVolume(saved))
+            mirrorSink.audio.volume = saved / 100;
+        else if (sinkAudio && defaultSink !== mirrorSink)
+            mirrorSink.audio.volume = Math.min(1, sinkAudio.volume);
+        if (sinkAudio && defaultSink !== mirrorSink)
+            mirrorSink.audio.muted = sinkAudio.muted;
+        routedMirror = mirrorSinkName;
+        Pipewire.preferredDefaultAudioSink = mirrorSink;
+    }
+
+    function validMirrorVolume(value) {
+        return Number.isInteger(value) && value >= 0 && value <= 100;
+    }
+
+    // Snapshot the level while the node exists. The helper can disappear
+    // before a slider drag's last write reaches disk.
+    Connections {
+        target: root.mirrorReady && root.routedMirror === root.mirrorSinkName ? root.mirrorSink.audio : null
+        function onVolumesChanged() {
+            if (!root.mirrorReady || !root.mirrorSink.audio.channels.length)
+                return;
+            const volume = Math.round(root.mirrorSink.audio.volume * 100);
+            if (!root.validMirrorVolume(volume))
+                return;
+            mirrorVolumeSave.key = root.deviceKey({ node: root.mirrorSink });
+            mirrorVolumeSave.volume = volume;
+            mirrorVolumeSave.restart();
+        }
+    }
+
+    Timer {
+        id: mirrorVolumeSave
+        property string key
+        property int volume
+        interval: 300
+        onTriggered: root.storePreference(key, { volume: volume })
+    }
+
+    onMirrorSinkNameChanged: {
+        if (mirrorSinkName || !routedMirror)
+            return;
+        if (mirrorVolumeSave.running) {
+            mirrorVolumeSave.stop();
+            storePreference(mirrorVolumeSave.key, { volume: mirrorVolumeSave.volume });
+        }
+        const previous = sinks.find(node => node?.name === previousOutput);
+        if (previous && defaultSink?.name === routedMirror)
+            Pipewire.preferredDefaultAudioSink = previous;
+        previousOutput = "";
+        routedMirror = "";
+    }
+
     property var deviceChoices: []
     property string deviceChoicesKey: ""
     readonly property var outputChoices: deviceChoices.filter(choice => !choice.input
@@ -84,6 +157,8 @@ Item {
 
     function deviceKey(choice) {
         // Node and port names survive restarts. PipeWire numeric IDs do not.
+        if (choice?.node && choice.node === mirrorSink)
+            return JSON.stringify(["mirror", choice.node.description]);
         return choice?.node ? JSON.stringify([choice.input ? "input" : "output", choice.node.name, choice.portName || ""]) : "";
     }
 
@@ -92,11 +167,15 @@ Item {
     }
 
     function updateDevicePreference(choice, changes) {
-        if (!choice?.node?.name || !preferencesReady || preferencesReadError)
+        if (choice?.node?.name)
+            storePreference(deviceKey(choice), changes);
+    }
+
+    function storePreference(key, changes) {
+        if (!key || !preferencesReady || preferencesReadError)
             return;
 
-        const key = deviceKey(choice);
-        const preference = devicePreference(choice);
+        const preference = effectivePreferences[key] || {};
         const requested = Object.assign({}, preference, changes);
         const fields = {};
         if (typeof requested.name === "string" && requested.name.trim())
@@ -105,7 +184,10 @@ Item {
             fields.icon = requested.icon;
         if (requested.hidden)
             fields.hidden = true;
-        if (fields.name === preference.name && fields.icon === preference.icon && fields.hidden === preference.hidden)
+        if (validMirrorVolume(requested.volume))
+            fields.volume = requested.volume;
+        if (fields.name === preference.name && fields.icon === preference.icon
+                && fields.hidden === preference.hidden && fields.volume === preference.volume)
             return;
 
         const next = Object.assign({}, effectivePreferences);
@@ -187,6 +269,8 @@ Item {
     }
 
     function sinkDisplayName(node) {
+        if (node && node === mirrorSink)
+            return node.description || "Screen Mirroring";
         if (!node)
             return "";
 
@@ -201,6 +285,8 @@ Item {
     }
 
     function sinkSecondaryName(node) {
+        if (node && node === mirrorSink)
+            return "Screen Mirroring";
         if (!node)
             return "";
 
@@ -221,6 +307,8 @@ Item {
     }
 
     function sinkIconText(node) {
+        if (node && node === mirrorSink)
+            return "󰄙";
         if (!node)
             return "󰓃";
 
@@ -257,6 +345,8 @@ Item {
         const preference = devicePreference({ node: node, portName: metadata?.portName || "" });
         if (typeof preference.name === "string" && preference.name)
             return preference.name;
+        if (node === mirrorSink)
+            return sinkDisplayName(node);
         const properties = node.properties || {
         };
         const portType = String(metadata && metadata.portType || "").toLowerCase();
@@ -763,7 +853,7 @@ Item {
     Component.onCompleted: root.updateSinks()
 
     PwObjectTracker {
-        objects: [root.defaultSink, root.microphoneSource].filter(node => !!node)
+        objects: [root.defaultSink, root.microphoneSource, root.mirrorSink].filter((node, i, all) => !!node && all.indexOf(node) === i)
     }
 
     Timer {

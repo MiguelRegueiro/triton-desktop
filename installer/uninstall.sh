@@ -94,21 +94,25 @@ remove_asset_link "${XDG_DATA_HOME:-$HOME/.local/share}/icons/Bibata-Modern-Clas
 remove_asset_link "${XDG_DATA_HOME:-$HOME/.local/share}/triton-desktop/assets" \
     "$repo_dir/desktop/assets"
 
-hardware_target=$HOME/.local/bin/triton-freebsd-hardware
-hardware_manifest=${XDG_STATE_HOME:-$HOME/.local/state}/triton-desktop/generated/triton-freebsd-hardware.sha256
-if [ -L "$hardware_manifest" ]; then
-    echo "Preserving $hardware_target because its Triton ownership record is a symlink." >&2
-elif [ -f "$hardware_manifest" ]; then
-    recorded_checksum=$(cat "$hardware_manifest")
-    if [ ! -e "$hardware_target" ]; then
-        rm -f "$hardware_manifest"
-    elif [ -f "$hardware_target" ] && [ ! -L "$hardware_target" ] && \
-        [ "$(file_sha256 "$hardware_target" 2>/dev/null || true)" = "$recorded_checksum" ]; then
-        rm -f "$hardware_target" "$hardware_manifest"
-    else
-        echo "Preserving $hardware_target because it no longer matches Triton Desktop's recorded generated binary." >&2
+remove_generated_binary() {
+    target=$1
+    manifest=${XDG_STATE_HOME:-$HOME/.local/state}/triton-desktop/generated/$2.sha256
+    if [ -L "$manifest" ]; then
+        echo "Preserving $target because its Triton ownership record is a symlink." >&2
+    elif [ -f "$manifest" ]; then
+        recorded_checksum=$(cat "$manifest")
+        if [ ! -e "$target" ]; then
+            rm -f "$manifest"
+        elif [ -f "$target" ] && [ ! -L "$target" ] && \
+            [ "$(file_sha256 "$target" 2>/dev/null || true)" = "$recorded_checksum" ]; then
+            rm -f "$target" "$manifest"
+        else
+            echo "Preserving $target because it no longer matches Triton Desktop's recorded generated binary." >&2
+        fi
     fi
-fi
+}
+remove_generated_binary "$HOME/.local/bin/triton-freebsd-hardware" triton-freebsd-hardware
+remove_generated_binary "$HOME/.local/libexec/triton-desktop/triton-mirror" triton-mirror
 
 if [ "$remove_packages" = yes ]; then
     state_dir=${TRITON_PACKAGE_STATE_DIR:-$HOME/.local/state/triton-desktop/packages}

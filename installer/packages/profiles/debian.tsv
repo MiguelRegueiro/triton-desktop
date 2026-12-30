@@ -34,6 +34,13 @@ capture	grim
 capture	slurp
 capture	wl-clipboard
 capture	wtype
+capture	libgstreamer1.0-dev
+capture	libgstreamer-plugins-base1.0-dev
+capture	gstreamer1.0-plugins-base
+capture	gstreamer1.0-plugins-good
+capture	gstreamer1.0-plugins-bad
+capture	gstreamer1.0-plugins-ugly
+capture	gstreamer1.0-pipewire
 terminal	fish
 terminal	starship
 terminal	fastfetch

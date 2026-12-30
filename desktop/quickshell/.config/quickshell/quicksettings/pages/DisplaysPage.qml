@@ -4,6 +4,7 @@ import QtQuick.Controls.Basic as Controls
 import "../../theme/Theme.js" as Theme
 import "../../theme" as ThemePrefs
 import "../QuickSettingsStyle.js" as QS
+import "../widgets" as Widgets
 
 Item {
     id: root
@@ -303,21 +304,8 @@ Item {
                 anchors.rightMargin: 12
                 spacing: 8
 
-                Rectangle {
-                    Layout.preferredHeight: 44
-                    Layout.preferredWidth: 44
-                    radius: 22
-                    color: backHover.hovered ? QS.chipBgHover : "transparent"
-
-                    Text {
-                        anchors.centerIn: parent
-                        color: Theme.textPrimary
-                        font.family: Theme.fontIcons
-                        font.pixelSize: 18
-                        text: "󰁍"
-                    }
-                    HoverHandler { id: backHover; blocking: false; cursorShape: Qt.ArrowCursor }
-                    MouseArea { anchors.fill: parent; cursorShape: Qt.ArrowCursor; onClicked: root.backClicked() }
+                Widgets.PageHeaderButton {
+                    onClicked: root.backClicked()
                 }
                 Text {
                     Layout.fillWidth: true

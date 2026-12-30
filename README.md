@@ -6,6 +6,7 @@ A Linux desktop built around a Quickshell panel, with Hyprland for window manage
 
 - Multi-monitor workspace indicators and management, CPU and RAM indicators, notification center, and calendar.
 - Quick Settings for Wi-Fi and Bluetooth management, performance profiles, Do Not Disturb, brightness, volume, and audio output.
+- [Screen mirroring](docs/configuration.md#screen-mirroring) to Google Cast and AirPlay TVs with a one-click Stop button on the bar.
 - Power management with configurable idle screen-off, locking, and suspend.
 - App drawer, clipboard history, wallpaper picker, customizable accent colors, and screenshots.
 - External drive and SSH session management, plus optional remote control through Triton Connect.

@@ -15,6 +15,7 @@ PanelWindow {
     required property var platformService
     required property var brightnessService
     required property var displayService
+    required property var mirrorService
     required property var networkService
     property bool hasBar: true
     property bool quickSettingsVisible: false
@@ -156,6 +157,7 @@ PanelWindow {
         platformService: root.platformService
         brightnessService: root.brightnessService
         displayService: root.displayService
+        mirrorService: root.mirrorService
         networkService: root.networkService
         targetScreen: root.targetScreen
         onPowerActionRequested: (actionId) => {

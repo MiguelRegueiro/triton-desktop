@@ -794,8 +794,28 @@ ShellRoot {
         target: compositorServiceState
     }
 
+    Services.MirrorService {
+        id: mirrorServiceState
+
+        helper: compositorServiceState.backendName === "hyprland" ? platformServiceState.mirrorCommandPath : ""
+        primary: root.shellScreenName
+        onSharingChanged: {
+            if (sharing && pickerOpen)
+                qsController.closeImmediately();
+        }
+    }
+
+    IpcHandler {
+        target: "mirror"
+
+        function stop() {
+            mirrorServiceState.stop();
+        }
+    }
+
     Services.AudioService {
         id: audioServiceState
+        mirrorSinkName: mirrorServiceState.audioSink
         panelOpen: root.settingsVisible || root.quickSettingsVisible
         Component.onCompleted: root.markStartupTrace("service:audio")
     }
@@ -941,6 +961,7 @@ ShellRoot {
                 inputService: inputServiceState
                 externalDrivesService: externalDrivesServiceState
                 sshSessionsService: sshSessionsServiceState
+                mirrorService: mirrorServiceState
                 Component.onCompleted: root.markStartupTrace("window:bar", modelData)
                 onQuickSettingsClicked: root.toggleQuickSettings(modelData)
                 onNotificationCenterClicked: root.toggleNotificationCenter(modelData)
@@ -1109,6 +1130,7 @@ ShellRoot {
                 targetScreen: modelData
                 hasBar: root.showsBar(modelData)
                 forceOverlay: fullscreenPanelChromeActive
+                mirrorService: mirrorServiceState
                 quickSettingsVisible: root.quickSettingsVisible && menuScreen
                 dismissOnOutsideClick: root.quickSettingsVisible && !menuScreen
                 notificationStore: notificationStoreService

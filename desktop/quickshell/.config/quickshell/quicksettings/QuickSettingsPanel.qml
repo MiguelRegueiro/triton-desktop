@@ -16,6 +16,7 @@ FocusScope {
     required property var powerProfileService
     required property var platformService
     required property var brightnessService
+    required property var mirrorService
     required property var networkService
     required property var displayService
     required property var targetScreen
@@ -23,6 +24,7 @@ FocusScope {
     property real topOffset: 0
     property bool hovered: panelHover.hovered || boundsHover.hovered
     readonly property string powerMode: powerProfileService.mode
+    property bool mirrorPageOpen: false
     property bool wifiPageOpen: false
     property bool bluetoothPageOpen: false
     property bool displaysPageOpen: false
@@ -35,7 +37,7 @@ FocusScope {
     readonly property real surfaceBottomRightRadius: Theme.qsSurfaceBottomRightRadius
     readonly property real attachTop: Theme.qsAttachTop
     readonly property real attachRight: 0
-    readonly property bool submenuOpen: root.wifiPageOpen || root.bluetoothPageOpen || root.displaysPageOpen
+    readonly property bool submenuOpen: root.mirrorPageOpen || root.wifiPageOpen || root.bluetoothPageOpen || root.displaysPageOpen
     readonly property bool audioDevicePopupOpen: dashboard.audioDevicePopupOpen
     readonly property real popupSurfaceOriginX: root.x + motionFrame.x
     readonly property real popupSurfaceOriginY: root.y + motionFrame.y
@@ -66,6 +68,7 @@ FocusScope {
 
     onOpenChanged: {
         if (!open) {
+            mirrorPageOpen = false;
             wifiPageOpen = false;
             bluetoothPageOpen = false;
             displaysPageOpen = false;
@@ -373,6 +376,9 @@ FocusScope {
                         Layout.fillWidth: true
                         clip: !root.audioDevicePopupOpen
                         implicitHeight: {
+                            if (root.mirrorPageOpen)
+                                return mirrorPage.implicitHeight;
+
                             if (root.wifiPageOpen)
                                 return wifiPageView.implicitHeight;
 
@@ -399,6 +405,7 @@ FocusScope {
                             audioService: root.audioService
                             batteryService: root.batteryService
                             brightnessService: root.brightnessService
+                            mirrorService: root.mirrorService
                             networkService: root.networkService
                             targetScreen: root.targetScreen
                             wifiPage: wifiPageView
@@ -406,6 +413,7 @@ FocusScope {
                             powerMode: root.powerMode
                             hasPerformanceProfile: root.powerProfileService.hasPerformanceProfile
                             suspendAvailable: root.platformService.hasSuspendAdapter
+                            onMirrorPageRequested: root.mirrorPageOpen = true
                             onWifiPageRequested: {
                                 dashboard.audioDevicePopupOpen = false;
                                 root.wifiPageOpen = true;
@@ -438,6 +446,31 @@ FocusScope {
                                 }
                             }
 
+                            Behavior on opacity {
+                                Components.Anim {
+                                    duration: Theme.qsPageFadeDuration
+                                    curve: Components.Anim.DefaultEffects
+                                }
+                            }
+                        }
+
+                        Pages.MirrorPage {
+                            id: mirrorPage
+
+                            width: parent.width
+                            x: root.mirrorPageOpen ? 0 : parent.width + 20
+                            opacity: root.mirrorPageOpen ? 1 : 0
+                            visible: opacity > 0
+                            menuOpen: root.mirrorPageOpen
+                            service: root.mirrorService
+                            onBackClicked: root.mirrorPageOpen = false
+
+                            Behavior on x {
+                                Components.Anim {
+                                    duration: Theme.qsPageSlideDuration
+                                    curve: Components.Anim.DefaultSpatial
+                                }
+                            }
                             Behavior on opacity {
                                 Components.Anim {
                                     duration: Theme.qsPageFadeDuration

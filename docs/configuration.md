@@ -12,7 +12,7 @@ Store machine-specific settings under `$XDG_CONFIG_HOME` (normally `~/.config`),
 | `hypr-local/displays.json` | Created after the first change in Settings → Displays. Stores the display mode, primary output, arrangement, and rotation. Existing monitor overrides apply until this file exists. |
 | `hypr-local/xwayland.lua` | Optional XWayland settings loaded at startup and on config reload. |
 | `quickshell-local/brightness.json` | Set `step` to 1–100 for linear percentage-point changes and `minimum` to 0–99 for the lower bound (default 2). The preset brightness levels apply without a valid step. Edits reload automatically. |
-| `quickshell-local/audio-devices.json` | Created by Settings → Sound. Stores which devices to hide, their custom names, and their icons. Restore hidden devices from the same page. |
+| `quickshell-local/audio-devices.json` | Stores device visibility, custom names, icons and the last volume selected for each mirrored TV. Restore hidden devices from the same page. |
 | `fish-local/config.fish` | Runs after the shared Fish configuration. Define an empty `function fish_greeting; end` to skip Fastfetch on terminal startup. |
 
 The display board snaps monitors to a touching edge and rejects overlapping or disconnected layouts. If a saved layout prevents the pointer from moving between displays, run `~/.config/hypr/scripts/displayctl reset-layout`.
@@ -76,6 +76,27 @@ Some shortcuts use Elio, Runin, Anitrack, Enzo, NormCap, or Zen Browser. Skip th
 Install Zen with `flatpak install flathub app.zen_browser.zen`. The Flatpak configuration gives Zen read-only access to `~/Pictures`. This lets Zen paste screenshots by file URI while MimeClip still offers the filesystem path to text-only apps. Fully reopen Zen after applying or changing the override.
 
 If you have access to Triton Connect's private repository, run `~/.local/bin/triton-connect-bootstrap` to build and install the client. It clones the repository to `~/triton-connect` or fast-forwards the existing checkout. Set `TRITON_CONNECT_DIR` to use another checkout. Hyprland starts the tray client at login and stops it and the host service on logout.
+
+## Screen mirroring
+
+Press **Super+Ctrl+S** and click the cast icon immediately left of Settings. Triton searches the local network for Google Cast and AirPlay displays. Choose a TV you recognize. If it asks for a pairing code, enter the code shown on that TV. With multiple monitors, the first row lets you change the source before connecting. It defaults to the main display configured in Triton.
+
+The TV sees the whole selected display, including the cursor and notifications. Quick Settings closes when the stream starts. Click **Stop** on any visible Triton bar to end the share, or reopen Screen Mirroring for the TV, source and current resolution. Closing the picker during setup cancels the connection. Disconnecting the monitor, locking through Triton, or exiting the shell ends the session. The indicator covers shares started here. Calls and recordings in other apps have their own controls.
+
+With a compatible TV, playback switches to the TV and keeps the current mute setting. The first connection uses the computer’s volume. After you adjust the TV output, Triton remembers that volume locally by the TV’s advertised name, including 0%. Open Quick Settings and click the arrow beside the volume slider to choose speakers, headphones or the TV while you share. The TV appears under its own name with **Screen Mirroring** underneath. When sharing ends, Triton returns to the previous output if you were still using the TV. Apps with their own output selection may need to follow the system default. Only playback routed to the TV is sent. The microphone stays separate.
+
+- **Google TV** needs Google Cast enabled. **Samsung TVs** need AirPlay screen mirroring or Google Cast. A TV offering only Miracast or Smart View will not appear.
+- Connect both devices to the same trusted IPv4 network. If the TV is missing, wake it, check multicast DNS and client isolation on the network, then click Refresh. Discovery runs only while looking for a display.
+- Triton sends H.264 video at up to 1080p and 30 frames per second. It tries VA-API and NVENC before falling back to x264. Google Cast adapts resolution, bitrate and frame rate to receiver feedback. AirPlay keeps a fixed decoder size and adjusts bitrate and capture rate when video queues fill.
+- AirPlay pairings stay under `$XDG_CONFIG_HOME/triton-mirror/tvpipe` (normally `~/.config/triton-mirror/tvpipe`). The screen selection and device list are temporary. Triton never reconnects automatically.
+
+### Mirroring setup
+
+On Linux, select **capture** during guided setup. For an existing installation, run `./install.sh setup` with that group and your other usual groups. The [installer](../installer/features/install-mirror.sh) builds the [Rust helper](../desktop/platforms/src/linux/triton-mirror) from its locked dependencies and installs it at `~/.local/libexec/triton-desktop/triton-mirror`. It runs on demand. No additional system service is required.
+
+For a manually managed Hyprland runtime, use Rust 1.85 or newer, pkg-config, GStreamer core and base development files, and the base, good, bad and ugly plugins. Check for `h264parse`, `videoconvertscale` and `x264enc` with `gst-inspect-1.0`. TV audio uses PipeWire, WirePlumber and the GStreamer `pipewiresrc` plugin (`gst-plugin-pipewire` on Arch, `gstreamer1.0-pipewire` on Debian). Cast also uses `opusenc`. Hardware encoding also needs a working driver and the corresponding GStreamer plugin. Run `./installer/features/install-mirror.sh` and `./install.sh --config-only` from the checkout. The sender uses Hyprland’s Wayland screencopy interface directly. If your compositor requires capture permission, allow it only for the installed helper.
+
+To check discovery alone, run `~/.local/libexec/triton-desktop/triton-mirror discover`. To stop a share from a terminal, run `qs ipc -p "$HOME/.config/quickshell/shell.qml" call mirror stop`.
 
 ## Screenshots
 

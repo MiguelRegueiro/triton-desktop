@@ -153,6 +153,7 @@ Item {
 
                         Text {
                             width: parent.width
+                            textFormat: Text.PlainText
                             text: popupRoot.audioService.outputDisplayName(modelData)
                             color: active ? Theme.textPrimary : Theme.textPrimary
                             font.family: Theme.fontUi
@@ -164,6 +165,7 @@ Item {
                         Text {
                             visible: secondaryText.length > 0
                             width: parent.width
+                            textFormat: Text.PlainText
                             text: secondaryText
                             color: Theme.textDim
                             font.family: Theme.fontUi

@@ -12,6 +12,7 @@ QtObject {
     readonly property bool isFreeBSD: name === "freebsd"
 
     // Capabilities describe implemented adapters, not merely OS support.
+    readonly property string mirrorCommandPath: isLinux ? (Quickshell.env("HOME") || "") + "/.local/libexec/triton-desktop/triton-mirror" : ""
     readonly property bool hasNetworkAdapter: isLinux || isFreeBSD
     readonly property bool hasWifiAdapter: isLinux || isFreeBSD
     readonly property bool hasBrightnessAdapter: isLinux || isFreeBSD

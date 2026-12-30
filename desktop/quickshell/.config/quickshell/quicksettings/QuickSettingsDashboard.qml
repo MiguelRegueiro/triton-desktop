@@ -15,6 +15,7 @@ Item {
     required property var audioService
     required property var batteryService
     required property var brightnessService
+    required property var mirrorService
     required property var networkService
     required property var targetScreen
     required property var wifiPage
@@ -40,6 +41,7 @@ Item {
     readonly property real appVolumeListTopInViewport: mapToItem(null, 0, controlsColumn.y + applicationVolumeList.y).y
     readonly property real appVolumeListMaxHeight: Math.min(Theme.qsApplicationVolumeMaxHeight, Math.max(56, viewportHeight - appVolumeListTopInViewport - Theme.qsContentPadding * 2 - Theme.barCornerRadius))
 
+    signal mirrorPageRequested
     signal wifiPageRequested
     signal bluetoothPageRequested
     signal displaysPageRequested
@@ -106,7 +108,7 @@ Item {
             id: headerRow
 
             Layout.fillWidth: true
-            spacing: 8
+            spacing: root.mirrorService.supported && root.networkService.ethernetAvailable ? 5 : 8
 
             Item {
                 id: headerStatus
@@ -180,6 +182,42 @@ Item {
                         }
                     }
                 }
+            }
+
+            Rectangle {
+                visible: root.mirrorService.supported
+                Layout.preferredWidth: 38
+                Layout.preferredHeight: 38
+                radius: 19
+                color: root.mirrorService.sharing
+                    ? (mirrorHover.hovered ? ThemePrefs.AccentService.tileActiveBgHover : ThemePrefs.AccentService.tileActiveBg)
+                    : (mirrorHover.hovered ? QS.cardBgHover : QS.cardBg)
+                border.width: 1
+                border.color: activeFocus ? Theme.textPrimary : (mirrorHover.hovered ? QS.cardBorderHover : QS.cardBorder)
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Button
+                Accessible.name: "Screen Mirroring"
+                Accessible.onPressAction: root.mirrorPageRequested()
+                Keys.onReturnPressed: root.mirrorPageRequested()
+                Keys.onSpacePressed: root.mirrorPageRequested()
+
+                Text {
+                    anchors.centerIn: parent
+                    text: root.mirrorService.sharing ? "󰄙" : "󰄘"
+                    font.family: Theme.fontIcons
+                    font.pixelSize: 21
+                    color: Theme.textPrimary
+                }
+
+                HoverHandler {
+                    id: mirrorHover
+
+                    blocking: false
+                    cursorShape: Qt.ArrowCursor
+                }
+                TapHandler { onTapped: root.mirrorPageRequested() }
+                Behavior on color { ColorAnimation { duration: Theme.qsPageFadeDuration } }
+                Behavior on border.color { ColorAnimation { duration: Theme.qsPageFadeDuration } }
             }
 
             Item {

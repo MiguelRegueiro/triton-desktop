@@ -25,7 +25,7 @@ Run these commands from the checkout.
 | `./install.sh packages` | Install Git and GNU Stow for Arch, Fedora, Debian/Ubuntu, Void, or FreeBSD. |
 | `./install.sh packages --profile hyprland` | Install the runtime packages without deploying configuration. |
 
-Guided setup installs [MimeClip](configuration.md#clipboard-history) from a pinned upstream commit if its client and daemon are missing. The package-profile command alone installs native packages. The [package selection guide](../installer/features/README.md) covers `--groups`, `--interactive`, and which configuration packages follow the selection.
+Guided setup installs [MimeClip](configuration.md#clipboard-history) from a pinned upstream commit if its client and daemon are missing. On Linux, the **capture** group also builds the [screen mirroring helper](configuration.md#mirroring-setup). The package-profile command alone installs native packages. The [package selection guide](../installer/features/README.md) covers `--groups`, `--interactive`, and which configuration packages follow the selection.
 
 The installer checks configuration conflicts before deploying links. Back up and move conflicting files when prompted. When you deselect a package group, the installer removes matching optional configuration links owned by the checkout. Machine-specific settings belong in [local overrides](configuration.md#local-overrides).
 
