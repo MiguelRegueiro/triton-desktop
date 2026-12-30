@@ -21,8 +21,12 @@ local snap = vars.snap
 local tts_or_media_toggle = "~/.config/hypr/scripts/ttsctl media-toggle"
 
 -- Overview, app search, and launchers.
-hl.bind(main_mod .. " + Super_L", hl.dsp.exec_cmd(menu), { release = true })
-hl.bind(main_mod .. " + Super_R", hl.dsp.exec_cmd(menu), { release = true })
+local function bind_super_launcher()
+    hl.bind(main_mod .. " + Super_L", hl.dsp.exec_cmd(menu), { release = true })
+    hl.bind(main_mod .. " + Super_R", hl.dsp.exec_cmd(menu), { release = true })
+end
+
+bind_super_launcher()
 hl.bind(shortcuts.get("launcher"), hl.dsp.exec_cmd(menu))
 
 hl.bind(main_mod .. " + Return", hl.dsp.exec_cmd(terminal))
@@ -52,14 +56,27 @@ hl.bind("ALT + Escape", hl.dsp.window.cycle_next())
 hl.bind("ALT + SHIFT + Escape", hl.dsp.window.cycle_next({ next = false }))
 
 -- Move and resize submaps.
+local function bind_window_mode_exits()
+    hl.bind("Return", hl.dsp.submap("reset"))
+    hl.bind("Escape", hl.dsp.submap("reset"))
+
+    -- Arm the launcher on release before resetting on press. This keeps
+    -- the first Super tap and lets the rest of a chord use the default map.
+    bind_super_launcher()
+    hl.bind("Super_L", hl.dsp.submap("reset"), { ignore_mods = true })
+    hl.bind("Super_R", hl.dsp.submap("reset"), { ignore_mods = true })
+
+    -- Leave the mode when typing resumes and pass the key to the app.
+    hl.bind("catchall", hl.dsp.submap("reset"), { ignore_mods = true, non_consuming = true })
+end
+
 hl.bind("ALT + F7", hl.dsp.submap("move"))
 hl.define_submap("move", function()
     hl.bind("Left", hl.dsp.window.move({ x = -40, y = 0, relative = true }))
     hl.bind("Right", hl.dsp.window.move({ x = 40, y = 0, relative = true }))
     hl.bind("Up", hl.dsp.window.move({ x = 0, y = -40, relative = true }))
     hl.bind("Down", hl.dsp.window.move({ x = 0, y = 40, relative = true }))
-    hl.bind("Return", hl.dsp.submap("reset"))
-    hl.bind("Escape", hl.dsp.submap("reset"))
+    bind_window_mode_exits()
 end)
 
 -- keep_aspect_ratio only covers mouse drags. Resize PiP in whole 16:9
@@ -119,8 +136,7 @@ end
 hl.bind("ALT + F8", hl.dsp.submap("resize"))
 hl.define_submap("resize", function()
     bind_resize_keys("", {})
-    hl.bind("Return", hl.dsp.submap("reset"))
-    hl.bind("Escape", hl.dsp.submap("reset"))
+    bind_window_mode_exits()
 end)
 
 -- Workspace navigation and moving windows between workspaces.
