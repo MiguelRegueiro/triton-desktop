@@ -23,7 +23,7 @@ HOME=$home XDG_STATE_HOME=$state PATH="$home/.local/bin:/usr/bin:/bin" \
     HYPRCTL_LOG=$tmp_dir/hyprctl.log \
     "$repo_dir/compositors/hyprland/hypr/.config/hypr/scripts/set-wallpaper" restore
 
-expected=$(realpath "$repo_dir/desktop/assets/wallpapers/wallpaper5.png")
+expected=$(realpath "$repo_dir/desktop/assets/wallpapers/wallpaper2.png")
 if [ "$(cat "$state/triton-desktop/wallpaper")" != "$expected" ]; then
     echo "Wallpaper restore did not migrate the saved legacy selection." >&2
     exit 1
@@ -34,6 +34,15 @@ if [ "$(cat "$state/regueiro-hyprland/wallpaper")" != "$home/regueiro-hyprland/w
 fi
 if ! grep -F "$expected" "$tmp_dir/hyprctl.log" >/dev/null; then
     echo "Wallpaper restore did not apply the migrated image." >&2
+    exit 1
+fi
+
+printf '%s\n' "$repo_dir/desktop/assets/wallpapers/wallpaper2.jpg" >"$state/triton-desktop/wallpaper"
+HOME=$home XDG_STATE_HOME=$state PATH="$home/.local/bin:/usr/bin:/bin" \
+    HYPRCTL_LOG=$tmp_dir/hyprctl.log \
+    "$repo_dir/compositors/hyprland/hypr/.config/hypr/scripts/set-wallpaper" restore
+if [ "$(cat "$state/triton-desktop/wallpaper")" != "$(realpath "$repo_dir/desktop/assets/wallpapers/wallpaper1.jpg")" ]; then
+    echo "Wallpaper restore did not follow the renamed JPEG." >&2
     exit 1
 fi
 

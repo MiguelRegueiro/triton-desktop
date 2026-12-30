@@ -48,7 +48,10 @@ if [[ "$action" == restore ]]; then
             ;;
     esac
     if [[ ! -f "$wallpaper" ]]; then
-        wallpaper="$wallpaper_dir/wallpaper5.png"
+        case "$wallpaper" in
+            "$wallpaper_dir/wallpaper2.jpg") wallpaper="$wallpaper_dir/wallpaper1.jpg" ;;
+            *) wallpaper="$wallpaper_dir/wallpaper2.png" ;;
+        esac
     fi
 else
     wallpaper=$action

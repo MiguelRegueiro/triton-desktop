@@ -21,7 +21,7 @@ FocusScope {
     readonly property string assetRoot: Quickshell.env("TRITON_DESKTOP_DIR")
         ? Quickshell.env("TRITON_DESKTOP_DIR") + "/desktop/assets"
         : (Quickshell.env("XDG_DATA_HOME") || (Quickshell.env("HOME") + "/.local/share")) + "/triton-desktop/assets"
-    property string wallpaperPath: assetRoot + "/wallpapers/wallpaper5.png"
+    property string wallpaperPath: assetRoot + "/wallpapers/wallpaper2.png"
 
     signal passwordEdited(string text)
     signal passwordVisibilityRequested(bool visible)
