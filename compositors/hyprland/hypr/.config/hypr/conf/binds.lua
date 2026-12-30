@@ -62,12 +62,63 @@ hl.define_submap("move", function()
     hl.bind("Escape", hl.dsp.submap("reset"))
 end)
 
+-- keep_aspect_ratio only covers mouse drags. Resize PiP in whole 16:9
+-- units and anchor its nearest corner so the video stays on screen.
+local function anchor_axis(start, length, new_length, low, high)
+    if start - low >= high - (start + length) then
+        start = start + length - new_length
+    end
+    return math.max(low, math.min(start, high - new_length))
+end
+
+local function resize_pip(window, direction)
+    local monitor = window.monitor
+    local width, height = monitor.width, monitor.height
+    if monitor.transform % 2 == 1 then
+        width, height = height, width
+    end
+    width = math.floor(width / monitor.scale + 0.5)
+    height = math.floor(height / monitor.scale + 0.5)
+    local reserved = monitor.reserved
+    local left, top = monitor.x + reserved.left, monitor.y + reserved.top
+    local right, bottom = monitor.x + width - reserved.right, monitor.y + height - reserved.bottom
+    local limit = math.floor(math.min((right - left) / 16, (bottom - top) / 9))
+    local step = math.max(1, math.floor(math.min(width / 16, height / 9) * 0.03 + 0.5))
+    local size, at = window.size, window.at
+    local units = math.floor(size.x / 16 + 0.5) + direction * step
+    units = math.min(limit, math.max(20, units)) -- 320 × 180 minimum
+    local w, h = units * 16, units * 9
+    local x = anchor_axis(at.x, size.x, w, left, right)
+    local y = anchor_axis(at.y, size.y, h, top, bottom)
+    hl.dispatch(hl.dsp.window.resize({ window = window, x = w, y = h, relative = false }))
+    hl.dispatch(hl.dsp.window.move({ window = window, x = x, y = y, relative = false }))
+end
+
+local function resize_by(x, y)
+    local normal = hl.dsp.window.resize({ x = x, y = y, relative = true })
+    return function()
+        local window = hl.get_active_window()
+        if window and window.floating and window.monitor then
+            for _, tag in ipairs(window.tags) do
+                if tag == "triton-pip*" then -- Hyprland marks rule-assigned tags with *
+                    return resize_pip(window, x + y > 0 and 1 or -1)
+                end
+            end
+        end
+        hl.dispatch(normal)
+    end
+end
+
+local function bind_resize_keys(prefix, options)
+    hl.bind(prefix .. "Left", resize_by(-40, 0), options)
+    hl.bind(prefix .. "Right", resize_by(40, 0), options)
+    hl.bind(prefix .. "Up", resize_by(0, -40), options)
+    hl.bind(prefix .. "Down", resize_by(0, 40), options)
+end
+
 hl.bind("ALT + F8", hl.dsp.submap("resize"))
 hl.define_submap("resize", function()
-    hl.bind("Left", hl.dsp.window.resize({ x = -40, y = 0, relative = true }))
-    hl.bind("Right", hl.dsp.window.resize({ x = 40, y = 0, relative = true }))
-    hl.bind("Up", hl.dsp.window.resize({ x = 0, y = -40, relative = true }))
-    hl.bind("Down", hl.dsp.window.resize({ x = 0, y = 40, relative = true }))
+    bind_resize_keys("", {})
     hl.bind("Return", hl.dsp.submap("reset"))
     hl.bind("Escape", hl.dsp.submap("reset"))
 end)
@@ -105,10 +156,7 @@ hl.bind("CTRL + SHIFT + ALT + Down", hl.dsp.window.move({ workspace = "e+1", fol
 hl.bind(main_mod .. " + SHIFT + End", hl.dsp.window.move({ workspace = "previous", follow = true }))
 
 -- Resize, focus, and move windows directionally.
-hl.bind(main_mod .. " + CTRL + Left", hl.dsp.window.resize({ x = -40, y = 0, relative = true }), { repeating = true })
-hl.bind(main_mod .. " + CTRL + Right", hl.dsp.window.resize({ x = 40, y = 0, relative = true }), { repeating = true })
-hl.bind(main_mod .. " + CTRL + Up", hl.dsp.window.resize({ x = 0, y = -40, relative = true }), { repeating = true })
-hl.bind(main_mod .. " + CTRL + Down", hl.dsp.window.resize({ x = 0, y = 40, relative = true }), { repeating = true })
+bind_resize_keys(main_mod .. " + CTRL + ", { repeating = true })
 
 hl.bind(main_mod .. " + SHIFT + Left", hl.dsp.window.move({ monitor = "left", follow = true }))
 hl.bind(main_mod .. " + SHIFT + Right", hl.dsp.window.move({ monitor = "right", follow = true }))

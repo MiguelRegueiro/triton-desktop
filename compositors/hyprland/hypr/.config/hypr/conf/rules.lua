@@ -122,6 +122,21 @@ hl.window_rule({
     suppress_event = "maximize",
 })
 
+-- Fit PiP to 35% of the monitor in logical pixels, in whole 16:9 units.
+local pip_unit = "rint(min(monitor_w/16,monitor_h/9)*0.35)"
+hl.window_rule({
+    name = "picture-in-picture",
+    match = {
+        initial_title = "(?i)^(picture[- ]in[- ]picture|imagen en imagen|ピクチャーインピクチャー)$",
+    },
+    tag = "+triton-pip",
+    float = true,
+    pin = true,
+    size = { "(" .. pip_unit .. "*16)", "(" .. pip_unit .. "*9)" },
+    keep_aspect_ratio = true,
+    move = { "(monitor_w-window_w-16)", "(monitor_h-window_h-16)" },
+})
+
 hl.window_rule({
     name = "triton-authentication",
     match = { class = "^triton-polkit-agent$" },
