@@ -1,11 +1,12 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Quickshell
 import "." as Overlays
+import "../components" as Components
 import "../quicksettings/pages" as Pages
 import "../quicksettings/QuickSettingsStyle.js" as QS
 import "../theme/Theme.js" as Theme
-import "../theme" as ThemePrefs
 
 FloatingWindow {
     id: root
@@ -20,14 +21,24 @@ FloatingWindow {
     property var targetScreen: null
     property bool open: false
     property string page: "displays"
+    // Sidebar icons share a 20 × 20 coordinate system.
     readonly property var settingsPages: [
-        { id: "displays", label: "Displays", icon: "󰍹" },
-        { id: "sound", label: "Sound", icon: "" },
-        { id: "vpn", label: "VPN", icon: "󰕥" },
-        { id: "appearance", label: "Appearance", icon: "󰏘" },
-        { id: "keyboard", label: "Keyboard", icon: "󰌌" },
-        { id: "power", label: "Power", icon: "󰂄" },
-        { id: "about", label: "System", icon: "󰋼" }
+        { id: "displays", label: "Displays",
+          icon: "M4 3H16Q18 3 18 5V12Q18 14 16 14H4Q2 14 2 12V5Q2 3 4 3Z M10 14V17 M7 17H13" },
+        { id: "sound", label: "Sound" },
+        { id: "vpn", label: "VPN",
+          icon: "M10 1.8Q13 3.8 17 4.5V9Q17 15 10 18.2Q3 15 3 9V4.5Q7 3.8 10 1.8Z M7 9.8L9 11.8L13 7.8" },
+        { id: "appearance", label: "Appearance",
+          icon: "M10 2C5.5 2 2 5.5 2 10S5.5 18 10 18Q12.4 18 11.6 15.8C10.7 13.5 12 12 14 12H15Q18 12 18 9C18 5 14.3 2 10 2Z"
+                + " M5.5 10h.2 M7.2 6.5h.2 M11 5.6h.2 M14.2 8h.2" },
+        { id: "keyboard", label: "Keyboard",
+          icon: "M4 4H16Q18.5 4 18.5 6.5V13.5Q18.5 16 16 16H4Q1.5 16 1.5 13.5V6.5Q1.5 4 4 4Z"
+                + " M5 7.2h.1 M8.3 7.2h.1 M11.6 7.2h.1 M14.9 7.2h.1"
+                + " M5 10h.1 M8.3 10h.1 M11.6 10h.1 M14.9 10h.1 M7 13h6" },
+        { id: "power", label: "Power",
+          icon: "M10 2V9 M5.8 4.5A7.2 7.2 0 1 0 14.2 4.5" },
+        { id: "about", label: "System",
+          icon: "M10 2.2A7.8 7.8 0 1 0 10 17.8A7.8 7.8 0 1 0 10 2.2Z M10 9.4V13.7 M10 6.4V6.6" }
     ]
     signal closeRequested
 
@@ -92,21 +103,31 @@ FloatingWindow {
             Rectangle {
                 Layout.fillHeight: true
                 Layout.preferredWidth: 192
-                color: Qt.rgba(0.06, 0.07, 0.09, 0.90)
+                color: Qt.rgba(0.06, 0.07, 0.09, 0.72)
+
+                Rectangle {
+                    anchors.right: parent.right
+                    width: 1
+                    height: parent.height
+                    color: Qt.rgba(1, 1, 1, 0.05)
+                }
 
                 ColumnLayout {
                     anchors.fill: parent
                     anchors.margins: 12
-                    spacing: 12
+                    anchors.topMargin: settingsPageArea.Layout.topMargin
+                    spacing: settingsPageColumn.spacing
 
                     Item {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 30
+                        Layout.preferredHeight: pageTitle.implicitHeight
                         Text {
                             anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 12
                             text: "Settings"
                             font.family: Theme.fontUi
-                            font.pixelSize: 20
+                            font.pixelSize: 18
                             font.weight: Font.DemiBold
                             color: Theme.textPrimary
                         }
@@ -117,8 +138,7 @@ FloatingWindow {
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        Layout.topMargin: 8
-                        spacing: 4
+                        spacing: 2
 
                         Repeater {
                             model: root.settingsPages
@@ -126,14 +146,17 @@ FloatingWindow {
                                 id: settingsNavRow
                                 required property var modelData
                                 readonly property bool selected: root.page === modelData.id
+                                readonly property bool highlighted: selected || navMouse.containsMouse
+                                readonly property color iconColor: highlighted ? Theme.textPrimary : Qt.alpha(Theme.textPrimary, 0.65)
 
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 42
-                                radius: 9
-                                color: selected
-                                       ? Qt.rgba(1, 1, 1, 0.10)
-                                       : navRowHover.hovered ? Qt.rgba(1, 1, 1, 0.055) : "transparent"
-                                border.width: 0
+                                Layout.preferredHeight: 40
+                                radius: Theme.radiusSmall
+                                color: selected ? QS.cardActiveBg
+                                     : navMouse.pressed ? QS.cardBgHover
+                                     : navMouse.containsMouse ? QS.cardBg : "transparent"
+
+                                Behavior on color { ColorAnimation { duration: Theme.hoverAnimDuration } }
 
                                 RowLayout {
                                     anchors.fill: parent
@@ -141,13 +164,31 @@ FloatingWindow {
                                     anchors.rightMargin: 12
                                     spacing: 12
 
-                                    Text {
-                                        Layout.preferredWidth: 22
-                                        horizontalAlignment: Text.AlignHCenter
-                                        text: settingsNavRow.modelData.icon
-                                        font.family: Theme.fontIcons
-                                        font.pixelSize: 18
-                                        color: settingsNavRow.selected ? Theme.textPrimary : Theme.textDim
+                                    Loader {
+                                        id: speaker
+                                        active: settingsNavRow.modelData.id === "sound"
+                                        visible: active
+                                        Layout.preferredWidth: 20
+                                        Layout.preferredHeight: 14
+                                        sourceComponent: Components.VolumeIcon {
+                                            volumePercent: 100
+                                            iconColor: settingsNavRow.iconColor
+                                        }
+                                    }
+                                    Shape {
+                                        visible: !speaker.active
+                                        Layout.preferredWidth: 20
+                                        Layout.preferredHeight: 20
+                                        preferredRendererType: Shape.CurveRenderer
+
+                                        ShapePath {
+                                            strokeColor: settingsNavRow.iconColor
+                                            strokeWidth: 1.5
+                                            capStyle: ShapePath.RoundCap
+                                            joinStyle: ShapePath.RoundJoin
+                                            fillColor: "transparent"
+                                            PathSvg { path: settingsNavRow.modelData.icon || "" }
+                                        }
                                     }
                                     Text {
                                         Layout.fillWidth: true
@@ -155,13 +196,15 @@ FloatingWindow {
                                         font.family: Theme.fontUi
                                         font.pixelSize: 14
                                         font.weight: settingsNavRow.selected ? Font.DemiBold : Font.Medium
-                                        color: Theme.textPrimary
+                                        color: settingsNavRow.highlighted
+                                               ? Theme.textPrimary : Qt.alpha(Theme.textPrimary, 0.84)
                                     }
                                 }
 
-                                HoverHandler { id: navRowHover; cursorShape: Qt.PointingHandCursor }
                                 MouseArea {
+                                    id: navMouse
                                     anchors.fill: parent
+                                    hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: root.page = settingsNavRow.modelData.id
                                 }
@@ -189,6 +232,7 @@ FloatingWindow {
                     spacing: 10
 
                     Text {
+                        id: pageTitle
                         visible: root.page !== "vpn"
                         text: root.settingsPages.find(item => item.id === root.page)?.label || "Displays"
                         font.family: Theme.fontUi
