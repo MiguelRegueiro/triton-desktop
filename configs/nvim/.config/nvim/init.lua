@@ -129,6 +129,8 @@ end
 
 vim.opt.tabline = "%!v:lua.CleanTabline()"
 
+vim.keymap.set({ "n", "i", "v" }, "<C-s>", "<Cmd>write<CR>", { desc = "Save current file" })
+
 vim.keymap.set("n", "<C-w>", function()
   _G.CleanCloseCurrentTab()
 end, { silent = true, nowait = true, desc = "Close current tab" })
